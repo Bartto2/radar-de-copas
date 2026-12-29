@@ -304,6 +304,7 @@ const pruebas = {
     await p.getByRole('button', { name: 'Rutas', exact: true }).click()
     await p.getByRole('button', { name: /Cumple 100%/ }).click()
     const nombres = () => p.locator('.paradas strong').allInnerTexts()
+    await p.locator('.paradas strong').nth(2).waitFor()
     assert.deepEqual(await nombres(), ['El Penta', 'Sala Siroco', 'La Vía Láctea'])
     await p.locator('.asa').click()
     await p.getByRole('button', { name: /^Reordenar/ }).click()
@@ -393,9 +394,12 @@ const pruebas = {
     const titulo = p.locator('.cabecera h2', { hasText: /garitos a la vista$/ })
     const antes = await titulo.innerText()
     const lista = p.locator('.cuerpo')
-    for (let i = 0; i < 3; i++) { // hasta bien pasada la primera tanda
-      await lista.evaluate((e) => { e.scrollTop = e.scrollHeight })
-      await p.waitForTimeout(150)
+    for (const tanda of [30, 60]) { // hasta bien pasada la primera tanda
+      await p.waitForFunction((n) => {
+        const e = document.querySelector('.cuerpo')
+        e.scrollTop = e.scrollHeight
+        return document.querySelectorAll('.tarjeta').length > n
+      }, tanda)
     }
     const donde = await lista.evaluate((e) => { e.scrollTop -= 900; return e.scrollTop })
     const n = await p.locator('.tarjeta').count()
@@ -455,7 +459,7 @@ const pruebas = {
     for (const [width, height] of [[320, 568], [740, 360]]) {
       const p = await abre('', { pantalla: { width, height } })
       await busca(p, 'shoko madrid', /Shoko Madrid/)
-      await p.waitForTimeout(500)
+      await p.waitForTimeout(500 * LENTO)
       const { corta, asoma } = await p.evaluate(() => {
         const caja = document.querySelector('.cuenta').getBoundingClientRect()
         return {
