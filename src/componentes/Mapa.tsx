@@ -2,7 +2,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { AttributionControl, Map as MapaGL, setWorkerUrl } from 'maplibre-gl'
 import type { ExpressionSpecification, GeoJSONSource, LayerSpecification } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
-import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import { C, COLOR_NIVEL } from '../lib/colores'
 import type { Lugares } from '../lib/datos'
@@ -163,7 +163,8 @@ export default function Mapa(p: Props) {
     props.current.alMover([so.lng, so.lat, ne.lng, ne.lat, m.getZoom()])
   }
 
-  useEffect(() => {
+  // De los que van antes de pintar: si no, a `mando` le podía llegar una orden sin haber aún mapa, y se perdía
+  useLayoutEffect(() => {
     const m = new MapaGL({
       container: caja.current!, style: estilo, center: CENTRO, zoom: ZOOM, minZoom: 4, maxZoom: 18.5,
       zoomLevelsToOverscale: 0, // sin esto, de cerca solo salen los nombres de calle que cabían a zoom 15

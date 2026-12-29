@@ -7,9 +7,11 @@
   "compatibility_date": "2026-12-01",
   "preview_urls": false, // que no queden a mano versiones viejas
   "assets": { "directory": "dist", "run_worker_first": ["/api/*"] },
-  "d1_databases": [{ "binding": "BD", "database_name": "radar-de-copas", "database_id": "PENDIENTE", "migrations_dir": "api/migraciones" }],
+  // Sin identificador: la encuentra por el nombre. En la UE, como dice privacidad.html; si no lo estuviera, no se publica
+  "d1_databases": [{ "binding": "BD", "database_name": "radar-de-copas", "jurisdiction": "eu", "migrations_dir": "api/migraciones" }],
   // Peticiones a la API por minuto desde una misma red. Tras una de móvil hay mucha gente
   "ratelimits": [{ "name": "FRENO", "namespace_id": "1", "simple": { "limit": 200, "period": 60 } }],
   "triggers": { "crons": ["17 5 * * *"] }, // quita lo caducado
-  "observability": { "enabled": true }
+  // Solo se apuntan los errores: ni direcciones, ni códigos de entrada, ni desde qué IP
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }

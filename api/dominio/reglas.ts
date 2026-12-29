@@ -89,9 +89,10 @@ export function leeCambios(cambios: unknown): Cambio[] {
   return cambios.map(leeCambio)
 }
 
-/** El buzón al que llega de verdad: con puntos o +algo, en Gmail es la misma persona. Solo para contar envíos. */
-export function buzon(correo: string): string {
+/** Con puntos o +algo, en Gmail es la misma persona, así que es una sola cuenta. En otros sitios podría ser de otro. */
+export function persona(correo: string): string {
   const [quien, donde] = correo.split('@')
-  const sin = quien.replace(/\+.*/, '')
-  return /^(gmail|googlemail)\.com$/.test(donde) ? `${sin.replaceAll('.', '')}@gmail.com` : `${sin}@${donde}`
+  return /^(gmail|googlemail)\.com$/.test(donde) ? `${quien.replace(/\+.*/, '').replaceAll('.', '')}@gmail.com` : correo
 }
+/** El buzón al que llega de verdad, para contar envíos. */
+export const buzon = (correo: string) => persona(correo).replace(/\+.*@/, '@')

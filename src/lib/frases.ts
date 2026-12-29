@@ -41,9 +41,9 @@ const BARRIO: Record<string, string> = {
   'Sol y Gran Vía': 'Kilómetro cero de las malas decisiones.',
   Moncloa: 'Mañana hay examen. O no.',
   Argüelles: 'Los bajos con más altos de Madrid.',
-  Azca: 'Torres altas, chupitos bajos.',
+  Azca: 'Torres altas, luces bajas.',
   Ponzano: 'Se liga con una croqueta en la mano.',
-  Olavide: 'Una caña al sol y se te hace de día.',
+  Olavide: 'Te sientas al sol y se te hace de noche.',
   Recoletos: 'Camisa planchada y cartera temblando.',
   Goya: 'De compras hasta las nueve; de lío, hasta las seis.',
   Castellana: 'Aquí hasta el hielo lleva apellido compuesto.',
@@ -61,7 +61,7 @@ const BARRIO: Record<string, string> = {
 const DE_CUALQUIERA = [
   'Pequeñito, pero matón.', 'Barrio serio hasta las doce.', 'Aquí se viene a lo que se viene.',
   'El camarero ya sabe tu nombre. El de verdad.', 'Ni en la guía ni falta que hace.', 'Entra uno y salen dos. A veces, tres.',
-  'La última siempre es la penúltima.', 'Mucho ojo con la mirada de la barra.', 'De aquí no se va nadie a su hora.',
+  'Dices que te vas y te sacan a bailar.', 'Mucho ojo con la mirada de la barra.', 'De aquí no se va nadie a su hora.',
 ]
 
 /** Siempre la misma para el mismo sitio. */
@@ -80,7 +80,7 @@ export const VACIO = {
   pecados: { titulo: 'Vida ejemplar', texto: 'No tienes ningún pecado guardado. Toca el corazón de un garito y empieza a llenar el historial.' },
 }
 
-export const PECADO = ['Pecado guardado. No se lo diremos a tu madre.', 'Apuntado. Tu hígado ha pedido cita.', 'Guardado. Esto acaba en anécdota.']
+export const PECADO = ['Pecado guardado. No se lo diremos a tu madre.', 'Apuntado. Tu almohada ya sospecha.', 'Guardado. Esto acaba en anécdota.']
 export const PERDON = 'Pecado perdonado. Ve en paz.'
 
 export const RANGOS: [desde: number, nombre: string][] = [
@@ -99,8 +99,8 @@ export function fraseEstado(e: Estado | null, hoy: number): { corto: string; lar
   if (!e) return { corto: 'Horario sin confirmar', largo: 'Horario sin confirmar', guasa: 'Llama antes de ponerte los tacones.' }
   if (e.abierto) {
     const guasa =
-      e.quedan <= 45 ? 'Última ronda: pide ya y pide por dos.'
-      : e.quedan <= 120 ? 'Te da para dos copas y un arrepentimiento.'
+      e.quedan <= 45 ? 'Están a punto de encender la luz. Peligro.'
+      : e.quedan <= 120 ? 'Te da para un baile y un arrepentimiento.'
       : e.quedan <= 240 ? 'Con calma, que da tiempo a liarla.' : 'Hay noche para rato.'
     return { corto: `Abierto hasta las ${e.cierra}`, largo: `Abierto · cierra a las ${e.cierra} (en ${dura(e.quedan)})`, guasa }
   }

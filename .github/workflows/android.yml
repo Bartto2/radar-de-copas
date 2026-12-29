@@ -1,0 +1,46 @@
+name: App de Android
+
+# Compila la app para Google Play y la deja en Artifacts, al final de la página de la ejecución. Solo hace falta volver a
+# subirla si cambia algo de android/: lo que cambia en la web le llega solo.
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: android
+    env:
+      DOMINIO: ${{ vars.DOMINIO }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Compilar
+        env:
+          CLAVE: ${{ secrets.ANDROID_CLAVE }}
+          ANDROID_CLAVE_CONTRASENA: ${{ secrets.ANDROID_CLAVE_CONTRASENA }}
+        run: |
+          [ -n "$DOMINIO" ] || echo "::notice::Compilación de prueba: falta la variable DOMINIO con la dirección de la app"
+          if [ -n "$CLAVE" ]; then
+            export ANDROID_CLAVE_FICHERO="$RUNNER_TEMP/subida.jks"
+            base64 -d <<< "$CLAVE" > "$ANDROID_CLAVE_FICHERO"
+            trap 'rm -f "$ANDROID_CLAVE_FICHERO"' EXIT
+          else echo "::notice::Sin firmar: faltan los secretos ANDROID_CLAVE y ANDROID_CLAVE_CONTRASENA"; fi
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
+          ./gradlew --no-daemon --console=plain bundleRelease assembleDebug "-Pdominio=${DOMINIO:-radar-de-copas.example}" "-Pnumero=$GITHUB_RUN_NUMBER"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: radar-de-copas
+          path: |
+            android/build/outputs/bundle/release/*.aab
+            android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

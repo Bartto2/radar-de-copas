@@ -36,6 +36,7 @@ async function fuera() {
       return responde(200, { id_token: `${base64url('{"alg":"none"}')}.${base64url(JSON.stringify(dice))}.x`, ...f.trampa.respuesta })
     }
     const q = Object.fromEntries(u.searchParams)
+    if (!/^http:\/\/127\.0\.0\.1:\d+\/api\/entrar\/(google|apple)\/vuelta$/.test(q.redirect_uri)) return responde(400) // solo vuelve a donde sabe
     const code = base64url(createHash('sha256').update(req.url + codigos.size + Math.random()).digest())
     codigos.set(code, { ...q, sub: req.headers['x-quien'] ?? 'ana' })
     res.writeHead(302, { location: `${q.redirect_uri}?${new URLSearchParams({ code, state: q.state })}` })

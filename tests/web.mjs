@@ -191,8 +191,10 @@ const pruebas = {
     await p.locator('.asa').click()
     await p.mouse.move(195, 300)
     await p.waitForFunction(() => document.querySelector('.maplibregl-canvas'))
-    for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, 900); await p.waitForTimeout(250) }
-    await p.getByText(/^22\.\d{3} garitos en España$/).waitFor()
+    // Cuánto se aleja con cada giro depende de lo rápido que pinte
+    const lejos = p.getByText(/^22\.\d{3} garitos en España$/)
+    for (let i = 0; i < 30 && !(await lejos.isVisible()); i++) { await p.mouse.wheel(0, 900); await p.waitForTimeout(250) }
+    await lejos.waitFor()
     assert(new Set(pedidos).size < 12, `ha bajado ${new Set(pedidos).size} provincias`)
     await p.locator('.asa').click()
     await p.locator('.sitios button', { hasText: 'Barcelona' }).click()

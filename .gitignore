@@ -8,3 +8,6 @@ __pycache__
 *.parquet
 fuentes
 nuevas
+android/build
+android/.gradle
+*.jks

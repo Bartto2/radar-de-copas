@@ -1,0 +1,13 @@
+# Una vez al mes propone poner al día las dependencias. Espera una semana a las recién salidas, por si vienen con sorpresa
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups: { npm: { patterns: ['*'] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups: { acciones: { patterns: ['*'] } }

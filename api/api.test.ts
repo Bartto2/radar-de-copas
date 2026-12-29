@@ -1,11 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { RUTAS } from './adaptadores/http.ts'
+import { api, RUTAS } from './adaptadores/http.ts'
 import { NoVale } from './dominio/errores.ts'
 import { permite } from './dominio/permisos.ts'
-import { buzon, leeAlias, leeCambio, leeCambios, leeCodigo, leeCorreo, leeLocal, leeToken, leeUuid, objeto } from './dominio/reglas.ts'
+import { buzon, persona, leeAlias, leeCambio, leeCambios, leeCodigo, leeCorreo, leeLocal, leeToken, leeUuid, objeto } from './dominio/reglas.ts'
 import { resume } from './dominio/resumen.ts'
 import type { Aporte } from './dominio/tipos.ts'
+import type { Puertos } from './puertos.ts'
 import { redDe } from './worker.ts'
 
 const L = '28ae19f4bda1'
@@ -45,6 +46,19 @@ describe('los permisos', () => {
       'GET /api/entrar/apple', 'GET /api/entrar/apple/vuelta', 'GET /api/entrar/google', 'GET /api/entrar/google/vuelta', 'GET /api/sesion',
       'POST /api/entrar/codigo', 'POST /api/entrar/correo',
     ])
+  })
+})
+
+describe('la puerta', () => {
+  // Lo que el servidor local no deja probar en tests/ataques.mjs, porque arregla esa cabecera antes de que llegue
+  const almacen = { sesion: async () => ({ id: U, alias: 'Ana', rol: 'usuario', vence: Date.now() + 1e10 }), cierraSesion: async () => {} }
+  const puerta = api({ almacen, freno: { general: async () => true, pasa: async () => true }, identidades: {}, firma: async (t: string) => t, ahora: Date.now } as unknown as Puertos)
+  const sale = (origin: string) => puerta(new Request('https://radar.example/api/salir', {
+    method: 'POST', headers: { origin, cookie: `__Host-sesion=${'a'.repeat(43)}`, 'content-type': 'application/json' }, body: '{"todos":false}',
+  }), '1.1.1.1')
+  it('solo acepta cambios desde la propia app, con el mismo candado', async () => {
+    expect((await sale('https://radar.example')).status).toBe(204)
+    for (const o of ['http://radar.example', 'https://radar.example.malo.example', 'https://otro.radar.example', 'https://radar.example:8443', 'null', '']) expect((await sale(o)).status, o).toBe(403)
   })
 })
 
@@ -96,8 +110,9 @@ describe('lo que llega de fuera', () => {
   })
 
   it('sabe qué correos llegan al mismo buzón', () => {
-    expect(['a.n.a+1@gmail.com', 'ana@googlemail.com', 'ana@gmail.com'].map(buzon)).toEqual(Array(3).fill('ana@gmail.com'))
-    expect(buzon('a.na+1@ejemplo.es')).toBe('a.na@ejemplo.es')
+    for (const de of [buzon, persona]) expect(['a.n.a+1@gmail.com', 'ana@googlemail.com', 'ana@gmail.com'].map(de)).toEqual(Array(3).fill('ana@gmail.com'))
+    // En otro sitio, ana+1 puede ser otra persona: si fueran la misma cuenta, entraría en la de Ana
+    expect([buzon('a.na+1@ejemplo.es'), persona('a.na+1@ejemplo.es')]).toEqual(['a.na@ejemplo.es', 'a.na+1@ejemplo.es'])
   })
 
   it('una casa entera de IPv6 cuenta como una red', () => {

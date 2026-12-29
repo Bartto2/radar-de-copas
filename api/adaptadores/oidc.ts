@@ -9,6 +9,8 @@ export interface Oidc {
   emisores: string[]
   cliente: string
   secreto: () => Promise<string>
+  /** Para que deje elegir cuenta aunque ya haya una abierta. */
+  prompt?: string
 }
 
 const bytes = (t: string) => new TextEncoder().encode(t)
@@ -25,7 +27,7 @@ export function identidadOidc(c: Oidc): Identidad {
     async ida(secreto, vuelta) {
       const q = new URLSearchParams({
         response_type: 'code', client_id: c.cliente, redirect_uri: vuelta, scope: 'openid', state: await de('state', secreto), nonce: await de('nonce', secreto),
-        code_challenge: await huella(secreto), code_challenge_method: 'S256', prompt: 'select_account',
+        code_challenge: await huella(secreto), code_challenge_method: 'S256', ...(c.prompt && { prompt: c.prompt }),
       })
       return `${c.autoriza}?${q}`
     },
@@ -50,7 +52,7 @@ export function identidadOidc(c: Oidc): Identidad {
 }
 
 export const google = (cliente: string, secreto: string): Oidc => ({
-  nombre: 'google', cliente, secreto: async () => secreto,
+  nombre: 'google', cliente, secreto: async () => secreto, prompt: 'select_account',
   autoriza: 'https://accounts.google.com/o/oauth2/v2/auth', canjea: 'https://oauth2.googleapis.com/token',
   emisores: ['https://accounts.google.com', 'accounts.google.com'],
 })

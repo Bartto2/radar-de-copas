@@ -1,5 +1,5 @@
 import { Frena, NoPasa } from '../dominio/errores.ts'
-import { buzon } from '../dominio/reglas.ts'
+import { buzon, persona } from '../dominio/reglas.ts'
 import { PROVEEDORES } from '../dominio/tipos.ts'
 import type { Proveedor } from '../dominio/tipos.ts'
 import type { Puertos, Quien } from '../puertos.ts'
@@ -32,11 +32,11 @@ export async function pideCodigo(p: Puertos, correo: string): Promise<string> {
   const intento = token()
   const codigo = String(alAzar(1e8)).padStart(8, '0')
   await p.almacen.guardaCodigo({
-    huella: await huella(intento), sujeto: await p.firma(`correo:${correo}`), codigo: await p.firma(`codigo:${intento}:${codigo}`),
+    huella: await huella(intento), sujeto: await p.firma(`correo:${persona(correo)}`), codigo: await p.firma(`codigo:${intento}:${codigo}`),
     vence: p.ahora() + ESPERA * 1000,
   })
   await p.correo.manda(correo, `${codigo} es tu código de Radar de Copas`,
-    `Tu código para entrar en Radar de Copas es ${codigo}\n\nCaduca en diez minutos. Si no lo has pedido tú, no hagas nada: sin él no entra nadie.`)
+    `Tu código para entrar en Radar de Copas es ${codigo}\n\nCaduca en diez minutos. No se lo des a nadie: nunca te lo vamos a pedir. Si no lo has pedido tú, no hagas nada, que sin él no entra nadie.`)
   return intento
 }
 

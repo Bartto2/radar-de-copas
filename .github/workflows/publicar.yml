@@ -1,53 +1,77 @@
 name: Publicar la app
 
-# En GitHub Pages, con cada cambio en la rama principal y después de actualizar los datos.
-# No hace nada hasta que se activa en Settings → Pages → Source: GitHub Actions.
+# En Cloudflare, con cada cambio en la rama principal que pase las pruebas y después de actualizar los datos.
+# No publica nada hasta que estén los secretos CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID (se explica en el README).
 on:
   push:
   workflow_dispatch:
   workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 jobs:
-  publicar:
-    if: github.ref_name == github.event.repository.default_branch
+  # Aquí no hay ningún secreto. Los datos nuevos no pasan por esta parte: ya los prueba actualizar.yml
+  pruebas:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    concurrency: pages
-    environment:
-      name: github-pages
-      url: ${{ steps.sube.outputs.page_url }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - name: Mirar si Pages está activado
-        id: pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then echo activo=si >> "$GITHUB_OUTPUT"
-          else echo "::notice::La app no está publicada. Para publicarla: Settings → Pages → Source: GitHub Actions"; fi
-      - if: steps.pages.outputs.activo
-        uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.ref_name }} # lo último, con los datos recién guardados
-      - if: steps.pages.outputs.activo
-        uses: actions/setup-node@v7
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-          cache: npm
-      - if: steps.pages.outputs.activo
-        run: npm ci && npm test && npm run build
-        env: # se ponen en Settings → Secrets and variables → Actions → Variables
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
-          VITE_ACCESOS: ${{ vars.VITE_ACCESOS }}
-      - if: steps.pages.outputs.activo
-        uses: actions/upload-pages-artifact@v5
+      # Con --ignore-scripts ningún paquete puede ejecutar nada al instalarse
+      - run: npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: npm audit --audit-level=high || echo "::warning::Alguna dependencia tiene un fallo conocido, mira npm audit"
+      - run: npm test && npm run build
+      - run: npm run test:ataques
+      - run: npm run test:web
+
+  publicar:
+    needs: pruebas
+    if: ${{ !failure() && !cancelled() && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency: publicar
+    steps:
+      - name: Mirar si hay dónde publicar
+        id: hay
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo cuenta=si >> "$GITHUB_OUTPUT"
+          else echo "::notice::La app no está publicada. Para publicarla hacen falta los secretos de Cloudflare: está en el README"; fi
+      - if: steps.hay.outputs.cuenta
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          path: dist
-      - if: steps.pages.outputs.activo
-        id: sube
-        uses: actions/deploy-pages@v5
+          ref: ${{ github.ref_name }} # lo último, con los datos recién guardados
+          persist-credentials: false
+      - if: steps.hay.outputs.cuenta
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - if: steps.hay.outputs.cuenta
+        run: npm ci --ignore-scripts && npm test && npm run build
+        env: # en Settings → Secrets and variables → Actions → Variables
+          VITE_CONTACTO: ${{ vars.CONTACTO }}
+          VITE_RESPONSABLE: ${{ vars.RESPONSABLE }}
+          HUELLAS_ANDROID: ${{ vars.HUELLAS_ANDROID }}
+      - if: steps.hay.outputs.cuenta
+        name: Publicar
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DOMINIO: ${{ vars.DOMINIO }}
+        run: bash scripts/publicar.sh
