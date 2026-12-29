@@ -45,7 +45,7 @@ export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactN
         <span className={`precios nivel${n}`}>
           {l.precios.entrada && <span><small>Entrada</small><Tique p={l.precios.entrada} /></span>}
           {b && <span><small>{b.concepto === 'copa' ? 'Copa' : b.concepto === 'coctel' ? 'Cóctel' : 'Cerveza'}</small><b>{euros(b.precio.rango)}</b></span>}
-          {!l.precios.entrada && !b && <span className="mudo">{PENDIENTE}</span>}
+          {!l.precios.entrada && !b && <span><small>Precio</small><span className="mudo">{PENDIENTE}</span></span>}
         </span>
       </button>
       {extra}
@@ -74,9 +74,13 @@ export function Ausentes({ ids, cambios, alQuitar }: { ids: string[]; cambios: C
 }
 
 const TANDA = 30
+/** Hasta dónde se llegó en la última lista: al volver de una ficha hacen falta las mismas tarjetas para seguir donde se estaba. */
+let ultima = { de: '', tope: TANDA }
 
 export function Lista({ locales, c, vacio }: { locales: Local[]; c: Contexto; vacio: ReactNode }) {
-  const [tope, setTope] = useState(TANDA)
+  const de = `${locales.length}${locales[0]?.id}`
+  const [tope, setTope] = useState(ultima.de === de ? ultima.tope : TANDA)
+  useEffect(() => { ultima = { de, tope } }, [de, tope])
   const fin = useRef<HTMLLIElement>(null)
   const quedan = locales.length > tope
   useEffect(() => {

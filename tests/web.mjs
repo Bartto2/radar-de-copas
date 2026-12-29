@@ -37,7 +37,7 @@ const pruebas = {
     await busca(p, 'la via lactea', /La Vía Láctea/)
     await p.waitForTimeout(1500 * LENTO)
     await p.getByRole('button', { name: 'Cerrar la ficha' }).click()
-    await p.getByText('garitos con ese nombre').waitFor() // vuelve a la búsqueda
+    await p.getByText('1 garito con ese nombre').waitFor() // vuelve a la búsqueda
     await p.getByRole('button', { name: 'Borrar la búsqueda' }).click()
     await p.waitForTimeout(800 * LENTO)
     // El local ha quedado en mitad del hueco que dejaba la ficha
@@ -325,8 +325,11 @@ const pruebas = {
     await otro.getByRole('textbox').fill('La copiada')
     await otro.getByRole('button', { name: 'Guardar' }).click()
     await otro.locator('.cabecera h2', { hasText: 'La copiada' }).waitFor()
+    await otro.getByRole('button', { name: 'Borrar' }).dblclick()
+    await otro.getByRole('button', { name: 'Mejor no' }).click()
+    await otro.locator('.cabecera h2', { hasText: 'La copiada' }).waitFor()
     await otro.getByRole('button', { name: 'Borrar' }).click()
-    await otro.getByRole('button', { name: '¿Seguro?' }).click()
+    await otro.getByRole('button', { name: 'Sí, borrarla' }).click()
     await otro.getByText('Las de la casa').waitFor()
     assert.equal(await otro.getByText('La copiada').count(), 0)
   },
@@ -339,6 +342,7 @@ const pruebas = {
     const v = p.getByRole('dialog')
     await v.getByRole('button', { name: 'Soltarlo todo' }).click()
     await v.getByText('Suelta algo').waitFor()
+    assert(await v.getByRole('alert').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight }), 'el error se ve sin bajar')
     await v.getByRole('textbox', { name: 'Copa' }).fill('gratis')
     await v.getByRole('button', { name: 'Soltarlo todo' }).click()
     await v.getByText(/no hay quien se lo beba/).waitFor()
@@ -350,8 +354,10 @@ const pruebas = {
     await v.getByLabel('a', { exact: true }).fill('06:00')
     await v.getByRole('button', { name: 'Techno', exact: true }).click()
     await v.getByRole('button', { name: 'Soltarlo todo' }).click()
-    await p.getByText('Chivatazo recibido').waitFor()
+    await p.getByText('Guardado, pero solo lo ves tú.').waitFor() // sin cuenta no se publica
     assert.match(await p.locator('.cuenta').innerText(), /9,5 €\s+lo dices tú/)
+    await p.getByText('Tú has dicho: Copa 9,5 €').waitFor()
+    await p.getByText('De momento solo lo ves tú, en este móvil.').waitFor()
     assert.match(await p.locator('.estado').innerText(), /^Abierto · cierra a las 06:00/) // la noche del viernes
     await p.getByRole('button', { name: 'Yo', exact: true }).click()
     await p.getByText('Primera caña').waitFor()
@@ -378,6 +384,88 @@ const pruebas = {
     await otro.locator('.cabecera h2', { hasText: 'El Penta' }).waitFor()
     await otro.getByRole('button', { name: 'Cerrar la ficha' }).click()
     await otro.getByText(/a la vista$/).waitFor()
+  },
+
+  async 'cerrar una ficha deja la lista y el mapa como estaban'({ abre }) {
+    const p = await abre()
+    await p.locator('.asa').click()
+    await p.locator('.asa').click()
+    const titulo = p.locator('.cabecera h2', { hasText: /garitos a la vista$/ })
+    const antes = await titulo.innerText()
+    const lista = p.locator('.cuerpo')
+    for (let i = 0; i < 3; i++) { // hasta bien pasada la primera tanda
+      await lista.evaluate((e) => { e.scrollTop = e.scrollHeight })
+      await p.waitForTimeout(150)
+    }
+    const donde = await lista.evaluate((e) => { e.scrollTop -= 900; return e.scrollTop })
+    const n = await p.locator('.tarjeta').count()
+    assert(n > 60)
+    const i = await p.locator('.tarjeta').evaluateAll((ts) => ts.findIndex((t) => t.getBoundingClientRect().top > 250))
+    await p.locator('.tarjeta').nth(i).getByRole('button').first().click()
+    await p.locator('.ficha').waitFor()
+    await p.waitForTimeout(1200 * LENTO) // que el mapa llegue hasta él
+    await p.goBack()
+    await titulo.waitFor()
+    assert(Math.abs(await lista.evaluate((e) => e.scrollTop) - donde) < 5, 'sigue por donde iba')
+    await p.waitForTimeout(900 * LENTO)
+    assert.equal(await titulo.innerText(), antes)
+    assert(await p.locator('.tarjeta').count() >= n)
+  },
+
+  async 'si aquí no hay, dice dónde está lo más cercano'({ abre }) {
+    const p = await abre()
+    await vaA(p, 'Aravaca')
+    await p.waitForTimeout(1200 * LENTO)
+    await p.getByRole('button', { name: 'Quitar la zona' }).click()
+    await p.getByText(/a la vista$/).waitFor()
+    await p.locator('.chips').getByRole('button', { name: 'Música' }).click()
+    const v = p.getByRole('dialog')
+    await v.getByRole('button', { name: 'Flamenco', exact: true }).click()
+    await v.getByRole('button', { name: /^Ver/ }).click()
+    await p.getByText('Aquí no, pero cerca sí').waitFor()
+    await p.getByText(/El más cercano es .+, a [\d,]+ k?m\./).waitFor()
+    await p.getByRole('button', { name: 'Llévame' }).click()
+    await p.locator('.tarjeta').first().waitFor()
+  },
+
+  async 'el buscador perdona erratas, mira cerca y entiende de música'({ abre }) {
+    const p = await abre()
+    const caja = p.getByRole('searchbox')
+    await caja.fill('kapital')
+    await p.locator('.tarjeta h3, .tarjeta b').first().waitFor()
+    await p.waitForFunction(() => /Teatro Kapital/.test(document.querySelector('.tarjeta')?.innerText ?? ''))
+    await caja.fill('tuperware')
+    await p.locator('.tarjeta', { hasText: 'Tupperware' }).first().waitFor()
+    await caja.fill('regueton')
+    await p.locator('.sitios button', { hasText: 'Reguetón' }).click()
+    await p.locator('.chips').getByRole('button', { name: 'Reguetón' }).waitFor()
+    await p.getByText(/capricho puesto/).waitFor()
+  },
+
+  async 'el botón atrás de Android recoge antes de salir'({ abre }) {
+    const p = await abre()
+    const altura = () => p.locator('.hoja').getAttribute('data-altura')
+    await p.locator('.asa').click()
+    assert.equal(await altura(), 'media')
+    await p.keyboard.press('Escape') // en el ordenador, la misma señal que el botón atrás
+    await p.waitForFunction(() => document.querySelector('.hoja').dataset.altura === 'baja')
+  },
+
+  async 'en un móvil enano o girado, la ficha cabe'({ abre }) {
+    for (const [width, height] of [[320, 568], [740, 360]]) {
+      const p = await abre('', { pantalla: { width, height } })
+      await busca(p, 'shoko madrid', /Shoko Madrid/)
+      await p.waitForTimeout(500)
+      const { corta, asoma } = await p.evaluate(() => {
+        const caja = document.querySelector('.cuenta').getBoundingClientRect()
+        return {
+          corta: [...document.querySelectorAll('.cuenta dd, .cuenta .tique')].some((e) => e.getBoundingClientRect().right > caja.right - 6 || e.scrollWidth > e.clientWidth + 1),
+          asoma: document.querySelector('.pestanas').getBoundingClientRect().top - document.querySelector('.cuerpo').getBoundingClientRect().top,
+        }
+      })
+      assert(!corta, `a ${width} px se corta algún precio`)
+      assert(asoma > 110, `con ${height} px de alto solo asoman ${asoma} de ficha`)
+    }
   },
 
   async 'la hoja sigue al dedo'({ abre }) {
@@ -430,6 +518,10 @@ const pruebas = {
     const sin = await abre('', { permisos: [] })
     await sin.getByRole('button', { name: 'Ir a donde estoy' }).click()
     await sin.getByText('Sin permiso de ubicación').waitFor()
+    const fuera = await abre('', { permisos: ['geolocation'], sitio: { latitude: 48.8566, longitude: 2.3522 } })
+    await fuera.getByRole('button', { name: 'Ir a donde estoy' }).click()
+    await fuera.getByText('Estás fuera de España').waitFor()
+    await fuera.getByText(/garitos a la vista$/).waitFor()
   },
 
   async 'sin cobertura avisa y deja insistir'({ abre }) {
@@ -589,9 +681,10 @@ const pruebas = {
     await p.getByText('Chivatazo retirado.').waitFor()
     assert.equal((await api.sql('SELECT * FROM aportes WHERE usuario = (SELECT id FROM usuarios WHERE alias = \'Gamberro\')')).length, 0)
 
-    await p.getByRole('button', { name: 'Borrar mi cuenta y todo lo mío' }).click()
-    assert((await sesion(p)).yo, 'primero pregunta')
-    await p.getByRole('button', { name: /¿Seguro\?/ }).click()
+    await p.getByRole('button', { name: 'Borrar mi cuenta y todo lo mío' }).dblclick()
+    assert(await p.getByRole('dialog', { name: '¿Borrar tu cuenta?' }).isVisible())
+    assert((await sesion(p)).yo, 'primero pregunta, aunque se toque dos veces')
+    await p.getByRole('button', { name: 'Sí, borrarlo todo' }).click()
     await p.getByText('Cuenta borrada').waitFor()
     await p.getByRole('link', { name: 'Entrar con Google' }).waitFor()
     assert.equal((await api.sql("SELECT * FROM identidades WHERE sujeto = 'jefa'")).length, 0)

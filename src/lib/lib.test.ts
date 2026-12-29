@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { leePrecio } from '../componentes/Chivato'
 import { completa } from './datos'
 import { enlaceMaps, entradas } from './enlaces'
-import { cuantos, nombreZonas, norma, parecido, pasa, SIN_FILTROS } from './filtros'
+import { cuantos, erratas, nombreZonas, norma, parecido, pasa, porCerca, SIN_FILTROS } from './filtros'
 import { aplica, comoCambios, NADA } from './misdatos'
 import { clavePlaca, leePlaca } from './placa'
 import type { Placa } from './placa'
@@ -95,7 +95,7 @@ describe('de dónde sale cada dato', () => {
 
 describe('filtros', () => {
   const l = local({ precios: { entrada: guia(10, 20), copa: guia(8, 10) }, musica: ['techno', 'house'], ofrece: ['dj', 'terraza'], horario: 'Fr 23:00-06:00' })
-  const con = (f: Partial<typeof SIN_FILTROS>, x = l) => pasa(x, { ...SIN_FILTROS, ...f })
+  const con = (f: Partial<typeof SIN_FILTROS>, x = l) => pasa(x, { ...SIN_FILTROS, ...f }, 4)
   it('pasa y no pasa', () => {
     expect(con({})).toBe(true)
     expect(con({ tipos: ['pub'] })).toBe(false)
@@ -138,6 +138,18 @@ describe('filtros', () => {
     expect(parecido('Malasaña', norma('malasana'))).toBe(4)
     expect(parecido('Penta', norma('x'))).toBe(0)
   })
+  it('perdona las erratas de las tantas', () => {
+    expect(erratas('Tupperware', 'tuperware')).toBe(1)
+    expect(erratas('La Vía Láctea', 'via latea')).toBe(1)
+    expect(erratas('Teatro Kapital', 'kapitol')).toBe(1)
+    expect(erratas('El Penta', 'penta')).toBe(0)
+    expect(erratas('El Penta', 'zzqqxx')).toBeGreaterThan(3)
+  })
+  it('lo de aquí va antes que lo de otra provincia aunque se llame igual que lo buscado', () => {
+    const de = (p: number, m: number) => ({ p, m })
+    const [santiago, teatro, reves, vecino] = [de(4, 480_000), de(2, 1200), de(1, 300), de(2, 400)]
+    expect([santiago, reves, teatro, vecino].sort(porCerca)).toEqual([vecino, teatro, santiago, reves])
+  })
 })
 
 describe('rutas', () => {
@@ -177,6 +189,12 @@ describe('entradas', () => {
     expect(entradas(local({ tipo: 'pub' }), 'Madrid')).toBeNull()
     expect(entradas(local({ tipo: 'pub', precios: { entrada: guia(0) } }), 'Madrid')).toBeNull()
     expect(entradas(local({ tipo: 'pub', precios: { entrada: guia(5) } }), 'Madrid')).not.toBeNull()
+  })
+  it('una red social o una guía no son su web', () => {
+    for (const web of ['https://twitter.com/x', 'm.facebook.com/x', 'discotecasgratis.com/x', 'https://share.google/x', 'maps.app.goo.gl/x', 'www.tripadvisor.es/x']) {
+      expect(entradas({ ...local(), web }, 'Madrid')!.clase, web).toBe('busqueda')
+    }
+    for (const web of ['pubtwitter.com', 'linktr.ee/x', 'x-club.es']) expect(entradas({ ...local(), web }, 'Madrid')!.clase, web).toBe('web')
   })
   it('no se deja engañar por un dominio parecido', () => expect(entradas({ ...local(), web: 'noesdice.fm' }, 'Madrid')!.clase).toBe('web'))
   it('la ficha de Google Maps se busca por nombre y dirección', () =>

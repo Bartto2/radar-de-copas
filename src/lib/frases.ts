@@ -1,7 +1,9 @@
 import type { Estado } from './horario'
 import { DIAS_LARGOS } from './horario'
+import { euros } from './precio'
 import type { Nivel } from './precio'
-import type { Censo, Concepto, Tipo } from './tipos'
+import { CONCEPTOS } from './tipos'
+import type { Aporte, Censo, Concepto, Tipo } from './tipos'
 
 export const TIPO: Record<Tipo, { uno: string; varios: string }> = {
   discoteca: { uno: 'Discoteca', varios: 'Discotecas' },
@@ -87,6 +89,13 @@ export const VACIO = {
 export const PECADO = ['Pecado guardado. No se lo diremos a tu madre.', 'Apuntado. Tu almohada ya sospecha.', 'Guardado. Esto acaba en anécdota.']
 export const PERDON = 'Pecado perdonado. Ve en paz.'
 
+/** Un chivatazo en una línea. */
+export const dicho = (a: Pick<Aporte, 'precios' | 'horario' | 'musica' | 'ofrece'>) =>
+  [
+    ...CONCEPTOS.flatMap((k) => (a.precios[k] === undefined ? [] : [`${CONCEPTO[k]} ${euros([a.precios[k], a.precios[k]])}`])),
+    a.horario, ...a.musica, ...a.ofrece,
+  ].filter(Boolean).join(' · ')
+
 export const RANGOS: [desde: number, nombre: string][] = [
   [0, 'Abstemio total'], [1, 'Primera caña'], [5, 'Paladar fino'], [15, 'Leyenda de la barra'], [40, 'Patrimonio de la noche'],
 ]
@@ -106,7 +115,7 @@ export function fraseEstado(e: Estado | null, hoy: number): { corto: string; lar
       e.quedan <= 45 ? 'Están a punto de encender la luz. Peligro.'
       : e.quedan <= 120 ? 'Te da para un baile y un arrepentimiento.'
       : e.quedan <= 240 ? 'Con calma, que da tiempo a liarla.' : 'Hay noche para rato.'
-    return { corto: `Abierto hasta las ${e.cierra}`, largo: `Abierto · cierra a las ${e.cierra} (en ${dura(e.quedan)})`, guasa }
+    return { corto: e.quedan <= 45 ? `Cierra en ${dura(e.quedan)}` : `Abierto hasta las ${e.cierra}`, largo: `Abierto · cierra a las ${e.cierra} (en ${dura(e.quedan)})`, guasa }
   }
   if (e.faltan <= 60) return { corto: `Abre en ${dura(e.faltan)}`, largo: `Cerrado · abre en ${dura(e.faltan)}`, guasa: 'Ve planchándote la camisa.' }
   // Lo que abre el jueves a las 00:00 es, para cualquiera, la noche del miércoles

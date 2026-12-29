@@ -7,7 +7,7 @@ import type { Local, Punto, Ruta } from '../lib/tipos'
 import { Icono } from './Iconos'
 import { Tarjeta } from './Lista'
 import type { Contexto } from './Lista'
-import { Vacio, Ventana } from './Piezas'
+import { Seguro, Vacio, Ventana } from './Piezas'
 
 const punto = (l: Local): Punto => [l.lon, l.lat]
 
@@ -117,9 +117,10 @@ export function DetalleRuta({ ruta, mia, paradas, c, alCambiar, alBorrar, alComp
         )}
         <div className="trio">
           <button className="boton" onClick={alCompartir} disabled={!paradas.length}><Icono n="comparte" />Liar a la gente</button>
-          {mia && <button className="boton" onClick={() => (seguro ? alBorrar() : setSeguro(true))} onBlur={() => setSeguro(false)}><Icono n="basura" />{seguro ? '¿Seguro?' : 'Borrar'}</button>}
+          {mia && <button className="boton" onClick={() => setSeguro(true)}><Icono n="basura" />Borrar</button>}
         </div>
       </div>
+      {seguro && <Seguro titulo="¿Borrar la ruta?" texto={`«${ruta.nombre}» se va para siempre. Los garitos siguen donde estaban.`} si="Sí, borrarla" alSi={alBorrar} alCerrar={() => setSeguro(false)} />}
     </div>
   )
 }

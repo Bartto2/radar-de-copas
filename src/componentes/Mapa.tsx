@@ -1,6 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { AttributionControl, Map as MapaGL, setWorkerUrl } from 'maplibre-gl'
-import type { ExpressionSpecification, GeoJSONSource, LayerSpecification } from 'maplibre-gl'
+import type { CameraOptions, ExpressionSpecification, GeoJSONSource, LayerSpecification } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import type { Ref } from 'react'
@@ -18,7 +18,9 @@ setWorkerUrl(new URL(workerUrl, document.baseURI).href)
 export interface MandoMapa {
   /** Vuelve a contar qué trozo de mapa se ve. */
   mira(): void
-  ve(l: Local): void
+  /** Se acerca a un local. Si es «de visita», no cambia la vista y `vuelve` lo deja como estaba. */
+  ve(l: Local, deVisita: boolean): void
+  vuelve(): void
   /** `aire` es el margen a los lados, para que quepan los nombres. */
   encuadra(puntos: Punto[], zoomMax?: number, aire?: number): void
 }
@@ -152,10 +154,11 @@ export default function Mapa(p: Props) {
   const [listo, setListo] = useState(false)
   const props = useRef(p)
   props.current = p
+  const antes = useRef<CameraOptions | null>(null)
 
   const mira = () => {
     const m = mapa.current
-    if (!m) return
+    if (!m || antes.current) return
     const { arriba, abajo, izquierda } = props.current.hueco()
     const { clientWidth: w, clientHeight: h } = caja.current!
     const so = m.unproject([izquierda, Math.max(h - abajo, arriba + 40)])
@@ -197,6 +200,8 @@ export default function Mapa(p: Props) {
       setListo(true)
     })
 
+    // Si lo mueve el dedo, ya no hay que volver a ningún sitio
+    m.on('movestart', (e) => { if (e.originalEvent) antes.current = null })
     m.on('moveend', mira)
     m.on('resize', mira)
 
@@ -292,12 +297,26 @@ export default function Mapa(p: Props) {
 
   useImperativeHandle(p.mando, () => ({
     mira,
-    ve(l) {
+    ve(l, deVisita) {
+      const m = mapa.current
+      if (!m) return
+      const a = deVisita ? antes.current ?? { center: m.getCenter(), zoom: m.getZoom() } : null
+      m.stop() // lo que estuviera a medias acaba aquí, antes de apuntar nada
+      antes.current = a
       const { arriba, abajo, izquierda } = props.current.hueco()
-      mapa.current?.easeTo({ center: [l.lon, l.lat], zoom: Math.max(mapa.current.getZoom(), 15.3), offset: [izquierda / 2, (arriba - abajo) / 2], duration: 700 })
+      m.easeTo({ center: [l.lon, l.lat], zoom: Math.max(m.getZoom(), 15.3), offset: [izquierda / 2, (arriba - abajo) / 2], duration: 700 })
+    },
+    vuelve() {
+      const m = mapa.current
+      if (!m || !antes.current) return
+      m.stop()
+      // Se olvida al llegar, después de `mira`: es la vista de antes y no hay nada que contar
+      m.once('moveend', () => { antes.current = null })
+      m.easeTo({ ...antes.current, duration: 500 })
     },
     encuadra(puntos, zoomMax = 16, aire = 34) {
       if (!puntos.length) return
+      antes.current = null
       const { arriba, abajo, izquierda } = props.current.hueco()
       const lon = puntos.map((q) => q[0])
       const lat = puntos.map((q) => q[1])

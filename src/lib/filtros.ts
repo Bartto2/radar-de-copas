@@ -26,8 +26,8 @@ export const SIN_FILTROS: Filtros = {
 export const cuantos = (f: Filtros) =>
   +(f.zonas.length > 0) + f.tipos.length + f.musica.length + f.ofrece.length + +f.abierto + +f.tarde + +f.conPrecio + +f.nuevo + +(f.copaMax !== null) + +(f.entradaMax !== null)
 
-/** Mira todo menos la zona y si está abierto: eso cambia con el mapa y con la hora, y va aparte. */
-export function pasa(l: Local, f: Filtros): boolean {
+/** Mira todo menos la zona y si está abierto: eso cambia con el mapa y con la hora, y va aparte. `noche` es el día de la semana. */
+export function pasa(l: Local, f: Filtros, noche: number): boolean {
   if (f.tipos.length && !f.tipos.includes(l.tipo)) return false
   if (f.musica.length && !f.musica.some((m) => l.musica.includes(m))) return false
   if (f.ofrece.length && !f.ofrece.every((o) => l.ofrece.includes(o))) return false
@@ -41,7 +41,7 @@ export function pasa(l: Local, f: Filtros): boolean {
     const e = l.precios.entrada
     if (!e || e.rango[0] > f.entradaMax) return false
   }
-  return !f.tarde || trasnocha(l)
+  return !f.tarde || trasnocha(l, noche)
 }
 
 /** «Malasaña», «Barcelona» si están todos sus barrios o «3 zonas». */
@@ -59,4 +59,21 @@ export function parecido(texto: string, busca: string): number {
   const t = norma(texto)
   const i = t.indexOf(busca)
   return i < 0 ? 0 : t === busca ? 4 : i === 0 ? 3 : /[^\p{L}\p{N}]/u.test(t[i - 1]) ? 2 : 1
+}
+
+/** Letras de más, de menos o cambiadas que hay entre `busca` y el trozo de `texto` que más se le parece. */
+export function erratas(texto: string, busca: string): number {
+  const t = norma(texto)
+  let fila = Array<number>(t.length + 1).fill(0)
+  for (let i = 1; i <= busca.length; i++) {
+    const nueva = [i]
+    for (let j = 1; j <= t.length; j++) nueva[j] = Math.min(fila[j] + 1, nueva[j - 1] + 1, fila[j - 1] + +(t[j - 1] !== busca[i - 1]))
+    fila = nueva
+  }
+  return Math.min(...fila)
+}
+
+/** De más a menos parecido, como `parecido`, pero lo que está por aquí va antes que lo de otra provincia. */
+export function porCerca<T extends { p: number; m: number }>(a: T, b: T): number {
+  return +(b.p >= 2) - +(a.p >= 2) || +(b.m < 30_000) - +(a.m < 30_000) || b.p - a.p || a.m - b.m
 }

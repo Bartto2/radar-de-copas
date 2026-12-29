@@ -18,7 +18,7 @@
     },
     {
       "nombre": "Mañana hay examen",
-      "texto": "Moncloa y Argüelles, a precio de becario.",
+      "texto": "Moncloa y Argüelles, donde se suspende en grupo.",
       "paradas": [["chapandaz", "28015"], ["^copernico$", "28015"], ["^unas chung lee$", "280"], ["^cats", "28003"]]
     },
     {

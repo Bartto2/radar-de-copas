@@ -61,6 +61,7 @@ export function Chivato({ l, mio, va, alGuardar, alBorrar, alCerrar }: {
     <Ventana
       titulo={`Chívate de ${l.nombre}`} alCerrar={alCerrar}
       pie={<>
+        {error && <p className="error" role="alert">{error}</p>}
         {mio && <button className="boton hueco" onClick={alBorrar}>Retirarlo</button>}
         <button className="boton acido" onClick={guarda}>Soltarlo todo</button>
       </>}
@@ -89,7 +90,6 @@ export function Chivato({ l, mio, va, alGuardar, alBorrar, alCerrar }: {
       <Opciones todas={MUSICAS} puestas={musica} alCambiar={setMusica} />
       <h3>¿Qué tiene?</h3>
       <Opciones todas={OFERTAS} puestas={ofrece} alCambiar={setOfrece} />
-      {error && <p className="error" role="alert">{error}</p>}
     </Ventana>
   )
 }

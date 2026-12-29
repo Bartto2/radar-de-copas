@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef } from 'react'
+import { Component, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { etiqueta } from '../lib/frases'
 import { euros } from '../lib/precio'
@@ -15,6 +15,7 @@ export function Ventana({ titulo, alCerrar, children, pie, fija }: {
   fija?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const nombre = useId()
   useEffect(() => {
     const d = ref.current!
     if (!d.open) d.showModal()
@@ -22,19 +23,37 @@ export function Ventana({ titulo, alCerrar, children, pie, fija }: {
   }, [])
   return (
     <dialog
-      ref={ref} className="ventana"
+      ref={ref} className="ventana" aria-labelledby={nombre}
       onCancel={(e) => { e.preventDefault(); if (!fija) alCerrar() }}
-      onClick={(e) => { if (!fija && e.target === ref.current) alCerrar() }}
+      // El segundo toque de un doble toque es del botón que la abrió
+      onClick={(e) => { if (!fija && e.target === ref.current && e.detail < 2) alCerrar() }}
     >
       <div className="marco">
         <header>
-          <h2>{titulo}</h2>
+          <h2 id={nombre}>{titulo}</h2>
           {!fija && <button className="redondo" aria-label="Cerrar" onClick={alCerrar}><Icono n="cierra" /></button>}
         </header>
         <div className="interior">{children}</div>
         {pie && <footer>{pie}</footer>}
       </div>
     </dialog>
+  )
+}
+
+/** Pregunta antes de borrar. El «sí» tarda un pelín en valer: así un doble toque no borra nada. */
+export function Seguro({ titulo, texto, si, alSi, alCerrar }: { titulo: string; texto: string; si: string; alSi: () => void; alCerrar: () => void }) {
+  const [listo, setListo] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setListo(true), 700)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <Ventana titulo={titulo} alCerrar={alCerrar} pie={<>
+      <button className="boton hueco" onClick={alCerrar}>Mejor no</button>
+      <button className="boton" disabled={!listo} onClick={() => { alCerrar(); alSi() }}><Icono n="basura" />{si}</button>
+    </>}>
+      <p>{texto}</p>
+    </Ventana>
   )
 }
 

@@ -115,9 +115,12 @@ export function podria({ horario, censo }: Pick<Local, 'horario' | 'censo'>, aho
   return m >= DIA / 2 || m < (censo ? limite(censo, nocheDe(ahora)) : 360)
 }
 
-/** Si alguna noche aguanta hasta las cinco o, sin saber su horario, si puede hacerlo. */
-export const trasnocha = ({ horario, censo }: Pick<Local, 'horario' | 'censo'>) =>
-  horario ? leeHorario(horario).some((t) => t.fin >= DIA + 300) : tope(censo) === '05:30'
+/** Si esa noche aguanta hasta las cinco o, sin saber su horario, si puede hacerlo. */
+export const trasnocha = ({ horario, censo }: Pick<Local, 'horario' | 'censo'>, noche: number) =>
+  horario ? leeHorario(horario).some((t) => {
+    const deAyer = +(t.ini < 240) // «sábado de 00:00 a 06:00» es la noche del viernes
+    return (t.dia + 7 - deAyer) % 7 === noche && t.fin + deAyer * DIA >= DIA + 300
+  }) : tope(censo) === '05:30'
 
 /** Horas de cada día, de lunes a domingo: ["", "", "23:00 – 05:30", …] */
 export function tabla(texto: string): string[] {

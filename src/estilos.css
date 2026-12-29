@@ -142,7 +142,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
   box-shadow: 0 -6px 28px rgb(255 46 136 / .22); transition: transform .34s cubic-bezier(.2, .9, .25, 1); will-change: transform;
 }
 .hoja[data-altura=baja] { transform: translateY(calc(100% - 72px)); }
-.hoja[data-altura=media] { transform: translateY(44%); }
+.hoja[data-altura=media] { transform: translateY(clamp(0px, 44%, calc(100% - 240px))); } /* como asoma() en Hoja.tsx */
 .hoja:not([data-altura=alta], [data-altura=fija]) .cuerpo { touch-action: none; overflow: hidden; }
 .asa { position: absolute; inset: 0 0 auto; height: 22px; display: grid; justify-items: center; padding-top: 7px; }
 .asa::before { content: ''; width: 44px; height: 4px; background: #6b4a9c; }
@@ -216,6 +216,11 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .cuenta dd b { color: var(--nivel); white-space: nowrap; }
 .cuenta dd i { color: var(--lila); font-style: normal; font-size: 18px; }
 .cuenta .tique { padding: 1px 12px; }
+@media (max-width: 359px) {
+  .cuenta { grid-template-columns: 48px 1fr; gap: 6px 12px; }
+  .cuenta > .coctel { width: 48px; height: 62px; }
+  .cuenta dd { font-size: 20px; }
+}
 .cuenta .nota { grid-column: 2; font-size: 13.5px; font-weight: 400; }
 .cuenta .nota:empty { display: none; }
 .cuenta .nota span { white-space: nowrap; }
@@ -314,8 +319,9 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .interior { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 20px; }
 .interior > h3:first-child, .interior > .tope:first-child { margin-top: 6px; }
 .interior .campo + .opciones { margin-top: 12px; }
-.marco > footer { display: flex; gap: 10px; padding: 12px 20px calc(14px + var(--suelo)); border-top: 1px solid var(--linea); background: #100919; }
+.marco > footer { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 20px calc(14px + var(--suelo)); border-top: 1px solid var(--linea); background: #100919; }
 .marco > footer .hueco { flex: none; width: auto; }
+.marco > footer .error { flex: 1 0 100%; margin: 0; }
 @keyframes sube { from { transform: translateY(60px); opacity: 0; } }
 .tope { display: grid; gap: 4px; margin-top: 24px; }
 .tope span { display: flex; justify-content: space-between; }

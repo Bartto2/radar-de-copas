@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import { CONCEPTO, rango, RANGOS } from '../lib/frases'
-import { euros } from '../lib/precio'
+import { dicho, rango, RANGOS } from '../lib/frases'
 import { bajaAportes, cambiaAlias, entraConCodigo, Fallo, pideCodigo, retiraAporte } from '../lib/nube'
 import type { Cambios, Espana } from '../lib/datos'
-import { CONCEPTOS } from '../lib/tipos'
-import type { Aporte, AporteAjeno, Local, Proveedor } from '../lib/tipos'
+import type { AporteAjeno, Local, Proveedor } from '../lib/tipos'
 import type { Usuario } from '../lib/usuario'
 import { Icono } from './Iconos'
+import { Seguro } from './Piezas'
 
 export function Yo({ u, nombre, abre, avisa, espana, cambios }: {
   u: Usuario
@@ -74,12 +73,6 @@ export function Yo({ u, nombre, abre, avisa, espana, cambios }: {
   )
 }
 
-const dicho = (a: Pick<Aporte, 'precios' | 'horario' | 'musica' | 'ofrece'>) =>
-  [
-    ...CONCEPTOS.flatMap((k) => (a.precios[k] === undefined ? [] : [`${CONCEPTO[k]} ${euros([a.precios[k], a.precios[k]])}`])),
-    a.horario, ...a.musica, ...a.ofrece,
-  ].filter(Boolean).join(' · ')
-
 const ENTRAR: Record<Proveedor, string> = { google: 'Entrar con Google', apple: 'Entrar con Apple', correo: 'Entrar con mi correo' }
 /** Cuándo se pidió el código: al ir a leer el correo, el móvil puede cerrar la app. */
 const pedido = {
@@ -123,10 +116,13 @@ function Cuenta({ u, avisa }: { u: Usuario; avisa: (t: string) => void }) {
           <button className="boton" onClick={() => prueba(u.cierra(false))}>Salir</button>
         </div>
         <button className="enlace" onClick={() => prueba(u.cierra(true))}>Salir de todos mis móviles</button>
-        <button className="enlace" onBlur={() => setBorrar(false)}
-          onClick={async () => { if (!borrar) return setBorrar(true); if (await prueba(u.borra())) avisa('Cuenta borrada. Aquí no ha pasado nada.') }}>
-          {borrar ? '¿Seguro? Se borra todo y no hay vuelta atrás' : 'Borrar mi cuenta y todo lo mío'}
-        </button>
+        <button className="enlace" onClick={() => setBorrar(true)}>Borrar mi cuenta y todo lo mío</button>
+        {borrar && (
+          <Seguro
+            titulo="¿Borrar tu cuenta?" texto="Se van tus pecados, tus rutas y tus chivatazos. No hay vuelta atrás." si="Sí, borrarlo todo" alCerrar={() => setBorrar(false)}
+            alSi={async () => { if (await prueba(u.borra())) avisa('Cuenta borrada. Aquí no ha pasado nada.') }}
+          />
+        )}
         {quepega}
       </section>
     )

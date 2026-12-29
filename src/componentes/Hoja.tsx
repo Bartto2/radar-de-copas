@@ -5,13 +5,14 @@ export type Altura = 'baja' | 'media' | 'alta'
 export const PICO = 72
 
 /** Cuánto asoma la hoja, en píxeles, dentro de un hueco de alto `h`. */
-export const asoma = (a: Altura, h: number) => (a === 'baja' ? PICO : a === 'media' ? Math.round(h * 0.56) : h)
+export const asoma = (a: Altura, h: number) => (a === 'baja' ? PICO : a === 'media' ? Math.min(h, Math.max(Math.round(h * 0.56), 240)) : h)
 
 interface Props {
   altura: Altura
   alCambiar: (a: Altura) => void
-  /** Al cambiar, la hoja vuelve arriba del todo. */
+  /** Al cambiar, la hoja vuelve arriba del todo; al cerrar una ficha, a donde se había dejado. */
   pantalla: string
+  esFicha: boolean
   cabecera: ReactNode
   flotante?: ReactNode
   children: ReactNode
@@ -19,13 +20,17 @@ interface Props {
 }
 
 /** Hoja que sube y baja con el dedo. En pantallas anchas es un panel fijo. */
-export function Hoja({ altura, alCambiar, pantalla, cabecera, flotante, children, fija }: Props) {
+export function Hoja({ altura, alCambiar, pantalla, esFicha, cabecera, flotante, children, fija }: Props) {
   const hoja = useRef<HTMLElement>(null)
   const cuerpo = useRef<HTMLDivElement>(null)
   const estado = useRef({ altura, alCambiar })
   estado.current = { altura, alCambiar }
 
-  useLayoutEffect(() => { cuerpo.current!.scrollTop = 0 }, [pantalla])
+  const era = useRef({ pantalla: '', donde: 0 })
+  useLayoutEffect(() => {
+    cuerpo.current!.scrollTop = era.current.pantalla === pantalla ? era.current.donde : 0
+    if (!esFicha) era.current.pantalla = pantalla
+  }, [pantalla])
 
   useEffect(() => {
     const el = hoja.current!
@@ -91,7 +96,7 @@ export function Hoja({ altura, alCambiar, pantalla, cabecera, flotante, children
         />
       )}
       <header className="cabecera">{cabecera}</header>
-      <div ref={cuerpo} className="cuerpo" inert={!fija && altura === 'baja'}>{children}</div>
+      <div ref={cuerpo} className="cuerpo" onScroll={(e) => { if (!esFicha) era.current.donde = e.currentTarget.scrollTop }} inert={!fija && altura === 'baja'}>{children}</div>
     </section>
   )
 }

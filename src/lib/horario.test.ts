@@ -37,13 +37,18 @@ describe('lo que dice la norma en Madrid', () => {
     expect(podria({ horario: 'Mo 10:00-12:00' }, el(5, 1))).toBe(false) // de este sí se sabe
   })
   it('trasnocha quien cierra a partir de las cinco, y su horario manda sobre la norma', () => {
-    expect(trasnocha({ horario: 'Fr,Sa 24:00-30:00' })).toBe(true)
-    expect(trasnocha({ horario: 'Th 23:00-05:30' })).toBe(true)
-    expect(trasnocha({ horario: 'Fr 20:00-03:30', censo: 'discoteca' })).toBe(false)
-    expect(trasnocha({ horario: 'Mo-Su 08:00-17:00' })).toBe(false)
-    expect(trasnocha({ censo: 'sala' })).toBe(true)
-    expect(trasnocha({ censo: 'copas' })).toBe(false)
-    expect(trasnocha({})).toBe(false)
+    expect(trasnocha({ horario: 'Fr,Sa 24:00-30:00' }, 4)).toBe(true)
+    expect(trasnocha({ horario: 'Th 23:00-05:30' }, 3)).toBe(true)
+    expect(trasnocha({ horario: 'Fr 20:00-03:30', censo: 'discoteca' }, 4)).toBe(false)
+    expect(trasnocha({ horario: 'Mo-Su 08:00-17:00' }, 4)).toBe(false)
+    expect(trasnocha({ censo: 'sala' }, 0)).toBe(true)
+    expect(trasnocha({ censo: 'copas' }, 0)).toBe(false)
+    expect(trasnocha({}, 0)).toBe(false)
+  })
+  it('y cuenta la noche de hoy, no la del sábado', () => {
+    const h = 'We 23:00-03:00; Fr,Sa 23:00-06:00'
+    expect([2, 3, 4, 5, 6].map((noche) => trasnocha({ horario: h }, noche))).toEqual([false, false, true, true, false])
+    expect([4, 5].map((noche) => trasnocha({ horario: 'Sa 00:00-06:00' }, noche))).toEqual([true, false]) // el sábado a las 00:00 aún es viernes
   })
 })
 

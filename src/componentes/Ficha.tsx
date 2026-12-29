@@ -1,10 +1,10 @@
 import { useDetalle } from '../lib/carga'
 import { dominio, direccionWeb, enlaceMaps, entradas } from '../lib/enlaces'
-import { CONCEPTO, EN_CENSO, etiqueta, fraseEstado, NIVEL, PENDIENTE, SIN_ENTRADA, TIPO } from '../lib/frases'
+import { CONCEPTO, dicho, EN_CENSO, etiqueta, fraseEstado, NIVEL, PENDIENTE, SIN_ENTRADA, TIPO } from '../lib/frases'
 import { DIAS_LARGOS, estado, nocheDe, tabla, tope } from '../lib/horario'
 import { bebida, euros, loNormal, nivel } from '../lib/precio'
 import { CONCEPTOS } from '../lib/tipos'
-import type { Local, Precio } from '../lib/tipos'
+import type { Aporte, Local, Precio } from '../lib/tipos'
 import { Coctel } from './Coctel'
 import { Icono } from './Iconos'
 import { dondeEsta } from './Lista'
@@ -18,7 +18,9 @@ interface Props {
   consultado?: string
   /** Los demás, para dar una pista cuando no se sabe el precio. */
   todos: Local[]
-  mio: boolean
+  mio?: Aporte
+  /** Lo mío aún no lo ve nadie más: no he entrado con mi cuenta. */
+  soloMio: boolean
   alPecar: () => void
   alRuta: () => void
   alChivar: () => void
@@ -47,7 +49,7 @@ const CENSO = 'https://datos.madrid.es/dataset/200085-0-censo-locales'
 const quien = (p: Precio) =>
   p.origen === 'gente' ? (p.votos === 1 ? 'lo dice 1 persona' : `lo dicen ${p.votos} personas`) : p.origen === 'yo' ? 'lo dices tú' : ''
 
-export function Ficha({ l, c, consultado, todos, mio, alRuta, alChivar, alCompartir }: Props) {
+export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar, alCompartir }: Props) {
   const ahora = c.ahora(l.lon)
   const hoy = Math.floor(ahora / 1440)
   const noche = nocheDe(ahora)
@@ -163,7 +165,10 @@ export function Ficha({ l, c, consultado, todos, mio, alRuta, alChivar, alCompar
 
       {(mio || !falta) && (
         <div className="chivar">
-          <p><b>{mio ? 'Ya te has chivado de este garito.' : '¿Cuánto te han clavado?'}</b> {mio ? 'Si ha cambiado algo, corrígelo.' : 'Chívate y enciende su neón para los demás.'}</p>
+          <p>
+            <b>{mio ? `Tú has dicho: ${dicho(mio)}.` : '¿Cuánto te han clavado?'}</b>{' '}
+            {mio ? (soloMio ? 'De momento solo lo ves tú, en este móvil.' : 'Se suma a lo que cuenta la gente.') : 'Chívate y enciende su neón para los demás.'}
+          </p>
           <button className="boton hueco" onClick={alChivar}><Icono n="chivato" />{mio ? 'Cambiar mi chivatazo' : 'Chivarse del precio'}</button>
         </div>
       )}
