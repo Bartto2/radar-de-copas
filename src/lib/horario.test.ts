@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { fraseEstado } from './frases'
+import { DIAS, escribeHorario, estado, leeHorario, minutoSemana, tabla } from './horario'
+
+/** "Th 23:30" → minuto de la semana */
+const en = (t: string) => {
+  const [d, h] = t.split(' ')
+  const [hh, mm] = h.split(':').map(Number)
+  return DIAS.indexOf(d as never) * 1440 + hh * 60 + mm
+}
+
+describe('horario', () => {
+  it('sigue abierto pasada la medianoche', () => {
+    const h = 'Th 23:00-05:30; Fr,Sa 23:00-06:00'
+    expect(estado(h, en('Fr 05:29'))).toMatchObject({ abierto: true, cierra: '05:30', quedan: 1 })
+    expect(estado(h, en('Fr 05:30'))).toMatchObject({ abierto: false, abre: '23:00', dia: 4 })
+    expect(estado(h, en('Su 05:00'))).toMatchObject({ abierto: true, cierra: '06:00' }) // la noche del sábado
+    expect(estado(h, en('Su 07:00'))).toMatchObject({ abierto: false, dia: 3 })
+  })
+  it('entiende las horas a partir de las 24', () => {
+    const h = 'We-Sa 24:00-30:00'
+    expect(estado(h, en('Th 00:00'))).toMatchObject({ abierto: true, cierra: '06:00', quedan: 360 })
+    expect(estado(h, en('We 23:00'))).toMatchObject({ abierto: false, abre: '00:00', dia: 3, faltan: 60 })
+    expect(estado(h, en('Su 02:00'))).toMatchObject({ abierto: true })
+    expect(estado(h, en('Mo 02:00'))).toMatchObject({ abierto: false })
+  })
+  it('da la vuelta al domingo', () => {
+    expect(estado('Su 22:00-04:00', en('Mo 03:00'))).toMatchObject({ abierto: true, cierra: '04:00' })
+    expect(estado('Sa-Mo 22:00-23:00', en('Su 22:30'))).toMatchObject({ abierto: true })
+  })
+  it('siempre abierto, días sueltos y reglas que pisan a otras', () => {
+    expect(estado('24/7', en('We 12:00'))).toMatchObject({ abierto: true })
+    expect(estado('Mo-Su 18:00-02:00; Mo off', en('Mo 20:00'))).toMatchObject({ abierto: false, dia: 1 })
+    expect(estado('18:00-02:00', en('Tu 01:00'))).toMatchObject({ abierto: true })
+    expect(estado('Fr 12:00-16:00,20:00-02:00', en('Fr 17:00'))).toMatchObject({ abierto: false, abre: '20:00' })
+  })
+  it('sin horario no se moja', () => {
+    expect(estado(undefined, 0)).toBeNull()
+    expect(estado('Mo-Su off', 0)).toBeNull()
+    expect(estado('a saber', 0)).toBeNull()
+  })
+  it('pinta la semana', () => {
+    expect(tabla('Th 24:00-29:30; Fr,Sa 23:00-06:00')).toEqual(['', '', '', '00:00 – 05:30', '23:00 – 06:00', '23:00 – 06:00', ''])
+  })
+  it('Canarias va una hora por detrás', () => {
+    const f = new Date('2026-07-04T22:30:00Z') // sábado, 00:30 del domingo en Madrid
+    expect(minutoSemana(f, -3.7)).toBe(en('Su 00:30'))
+    expect(minutoSemana(f, -15.4)).toBe(en('Sa 23:30'))
+  })
+  it('monta el horario de un formulario', () => {
+    const dias = [false, false, false, true, true, true, false]
+    expect(escribeHorario(dias, '23:00', '06:00')).toBe('Th,Fr,Sa 23:00-06:00')
+    expect(escribeHorario(dias, '00:30', '06:00')).toBe('Th,Fr,Sa 24:30-30:00')
+    expect(escribeHorario(dias, '12:00', '02:00')).toBe('Th,Fr,Sa 12:00-02:00')
+    expect(escribeHorario(dias.map(() => false), '23:00', '06:00')).toBeNull()
+    expect(escribeHorario(dias, '', '06:00')).toBeNull()
+    for (const [a, b] of [['23:00', '06:00'], ['00:30', '06:00']]) {
+      expect(leeHorario(escribeHorario(dias, a, b)!)).toHaveLength(3)
+    }
+  })
+})
+
+describe('cuándo abre, en cristiano', () => {
+  const di = (h: string, t: string) => fraseEstado(estado(h, en(t)), Math.floor(en(t) / 1440)).corto
+  it.each([
+    ['Th 24:00-30:00', 'Th 20:00', 'Abre esta noche a las 00:00'],
+    ['Th 24:00-30:00', 'We 20:00', 'Abre mañana por la noche a las 00:00'],
+    ['Th 24:00-30:00', 'Mo 20:00', 'Abre la noche del jueves a las 00:00'],
+    ['Th 26:00-30:00', 'Fr 00:15', 'Abre esta noche a las 02:00'],
+    ['Fr 23:00-06:00', 'Fr 12:00', 'Abre hoy a las 23:00'],
+    ['Fr 23:00-06:00', 'Th 12:00', 'Abre mañana a las 23:00'],
+    ['Fr 23:00-06:00', 'Fr 23:30', 'Abierto hasta las 06:00'],
+    ['Fr 23:00-06:00', 'Sa 12:00', 'Abre el viernes a las 23:00'],
+    ['Fr 23:00-06:00', 'Fr 22:15', 'Abre en 45 min'],
+    ['Fr 01:00-05:00', 'Fr 12:00', 'Abre la noche del jueves a las 01:00'],
+  ])('%s un %s', (h, t, sale) => expect(di(h, t)).toBe(sale))
+})

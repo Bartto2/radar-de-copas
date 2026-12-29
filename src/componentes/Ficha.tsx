@@ -1,0 +1,160 @@
+import { dominio, direccionWeb, enlaceMaps, entradas } from '../lib/enlaces'
+import { CONCEPTO, etiqueta, fraseEstado, NIVEL, TIPO } from '../lib/frases'
+import { DIAS_LARGOS, estado, tabla } from '../lib/horario'
+import { bebida, euros, medio, nivel } from '../lib/precio'
+import { CONCEPTOS } from '../lib/tipos'
+import type { Concepto, Local, Precio } from '../lib/tipos'
+import { Coctel } from './Coctel'
+import { Icono } from './Iconos'
+import { dondeEsta } from './Lista'
+import type { Contexto } from './Lista'
+import { Tique } from './Piezas'
+
+interface Props {
+  l: Local
+  c: Contexto
+  consultado: string
+  /** Locales del mismo barrio, para dar una pista cuando no se sabe el precio. */
+  vecinos: Local[]
+  mio: boolean
+  alPecar: () => void
+  alRuta: () => void
+  alChivar: () => void
+  alCompartir: () => void
+}
+
+export function CabeceraFicha({ l, c, alPecar, alCerrar }: Pick<Props, 'l' | 'c' | 'alPecar'> & { alCerrar: () => void }) {
+  const si = c.favoritos.has(l.id)
+  return (
+    <div className="cabecera-ficha">
+      <div>
+        <h2 className="neon">{l.nombre}</h2>
+        <p>{TIPO[l.tipo].uno} · {dondeEsta(l, c.lugares)}</p>
+      </div>
+      <button className="redondo pecar" aria-pressed={si} aria-label={si ? 'Quitar de tus pecados' : 'Guardar en tus pecados'} onClick={alPecar}>
+        <Icono n="corazon" lleno={si} />
+      </button>
+      <button className="redondo" aria-label="Cerrar la ficha" onClick={alCerrar}><Icono n="cierra" /></button>
+    </div>
+  )
+}
+
+const quien = (p: Precio) =>
+  p.origen === 'gente' ? (p.votos === 1 ? 'lo dice 1 persona' : `lo dicen ${p.votos} personas`) : p.origen === 'yo' ? 'lo dices tú' : ''
+
+export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alCompartir }: Props) {
+  const ahora = c.ahora(l.lon)
+  const hoy = Math.floor(ahora / 1440)
+  const e = estado(l.horario, ahora)
+  const frase = fraseEstado(e, hoy)
+  const n = nivel(l)
+  const b = bebida(l)
+  const { precios } = l
+  const ciudad = c.lugares.ciudades[c.lugares.zonas[l.zona].ciudad]
+  const venta = entradas(l, ciudad.nombre)
+  const menores = CONCEPTOS.filter((k) => k !== 'entrada' && k !== b?.concepto && precios[k])
+  const tieneGuia = Object.values(precios).some((p) => p.origen === 'guia')
+  return (
+    <article className="ficha">
+      <p className={`estado ${e ? (e.abierto ? 'abierto' : 'cerrado') : ''}`}><b>{frase.largo}.</b> {frase.guasa}</p>
+
+      <div className={`cuenta nivel${n}`}>
+        <Coctel tipo={l.tipo} nivel={n} />
+        <dl>
+          <div>
+            <dt>Entrada</dt>
+            <dd>{precios.entrada ? <Tique p={precios.entrada} /> : <i>¿? €</i>}</dd>
+            {l.incluye ? <dd className="nota">Con {l.incluye === 1 ? 'una copa' : `${l.incluye} copas`} dentro</dd> : precios.entrada && <dd className="nota">{quien(precios.entrada)}</dd>}
+          </div>
+          <div>
+            <dt>{b ? CONCEPTO[b.concepto] : 'Copa'}</dt>
+            <dd>{b ? <b>{euros(b.precio.rango)}</b> : <i>¿? €</i>}</dd>
+            {b && <dd className="nota">{quien(b.precio)}</dd>}
+          </div>
+        </dl>
+        <p><b>{NIVEL[n].nombre}.</b> {NIVEL[n].pista}</p>
+      </div>
+
+      {menores.length > 0 && (
+        <ul className="carta">
+          {menores.map((k) => (
+            <li key={k}><span>{CONCEPTO[k]}</span><i /><b>{euros(precios[k]!.rango)}</b>{quien(precios[k]!) && <small>{quien(precios[k]!)}</small>}</li>
+          ))}
+        </ul>
+      )}
+      {!b && <Pista vecinos={vecinos} zona={c.lugares.zonas[l.zona].nombre} />}
+
+      <div className="acciones">
+        {venta && (
+          <a className={`boton ${venta.clase === 'busqueda' ? 'hueco' : 'acido'}`} href={venta.url} target="_blank" rel="noreferrer">
+            <Icono n="tique" />
+            <span>
+              {venta.clase === 'taquilla' ? 'Comprar entradas' : venta.clase === 'web' ? 'Entradas en su web' : 'Buscar entradas'}
+              <small>{venta.clase === 'busqueda' ? 'En Google: no conocemos su taquilla' : `En ${dominio(venta.url)}`}</small>
+            </span>
+          </a>
+        )}
+        <a className="boton" href={enlaceMaps(l, ciudad.nombre)} target="_blank" rel="noreferrer">
+          <Icono n="pin" /><span>Ver en Google Maps<small>Fotos, reseñas y cómo llegar</small></span>
+        </a>
+        <div className="trio">
+          <button className="boton" onClick={alRuta}><Icono n="ruta" />A la ruta</button>
+          <button className="boton" onClick={alCompartir}><Icono n="comparte" />Pásalo</button>
+        </div>
+      </div>
+
+      {l.aviso && <p className="aviso"><Icono n="aviso" />{l.aviso}</p>}
+
+      {l.musica.length > 0 && <><h3>Lo que suena</h3><p className="etiquetas">{l.musica.map((m) => <span key={m}>{etiqueta(m)}</span>)}</p></>}
+      {l.ofrece.length > 0 && <><h3>Lo que ofrece</h3><p className="etiquetas">{l.ofrece.map((m) => <span key={m}>{etiqueta(m)}</span>)}</p></>}
+
+      <h3>Horario</h3>
+      {l.horario && e ? (
+        <table className="horario">
+          <tbody>
+            {tabla(l.horario).map((h, i) => <tr key={i} className={i === hoy ? 'hoy' : ''}><th scope="row">{etiqueta(DIAS_LARGOS[i])}</th><td>{h || 'Cerrado'}</td></tr>)}
+          </tbody>
+        </table>
+      ) : (
+        <p className="nota">
+          Nadie nos lo ha confirmado. {ciudad.provincia === 'Madrid' && (
+            <>En la Comunidad de Madrid, por norma, un bar de copas cierra como tarde a las 3:00 y una discoteca a las 5:30
+              (<a href="https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF" target="_blank" rel="noreferrer">BOCM</a>).</>
+          )}
+        </p>
+      )}
+
+      <h3>Dónde y cómo</h3>
+      <ul className="contacto">
+        <li><Icono n="pin" />{[l.dir, l.cp, ciudad.nombre].filter(Boolean).join(', ')}</li>
+        {l.tel && <li><Icono n="telefono" /><a href={`tel:${l.tel}`}>{telefono(l.tel)}</a></li>}
+        {l.web && <li><Icono n="web" /><a href={direccionWeb(l.web)} target="_blank" rel="noreferrer">{dominio(direccionWeb(l.web))}</a></li>}
+        {l.ig && <li><Icono n="instagram" /><a href={`https://www.instagram.com/${l.ig}`} target="_blank" rel="noreferrer">@{l.ig}</a></li>}
+        {l.fb && <li><Icono n="facebook" /><a href={direccionWeb(l.fb)} target="_blank" rel="noreferrer">Facebook</a></li>}
+      </ul>
+
+      <div className="chivar">
+        <p><b>{mio ? 'Ya te has chivado de este garito.' : '¿Cuánto te han clavado?'}</b> {mio ? 'Si ha cambiado algo, corrígelo.' : 'Chívate y enciende su neón para los demás.'}</p>
+        <button className="boton hueco" onClick={alChivar}><Icono n="chivato" />{mio ? 'Cambiar mi chivatazo' : 'Chivarse del precio'}</button>
+      </div>
+
+      {l.fuentes.length > 0 && (
+        <p className="fuentes">
+          {tieneGuia ? 'Precios orientativos' : 'Datos'} consultados el {new Date(consultado).toLocaleDateString('es-ES')} en{' '}
+          {l.fuentes.map((f, i) => <span key={f}>{i > 0 && ', '}<a href={f} target="_blank" rel="noreferrer">{dominio(f)}</a></span>)}. Cambian según la noche y la fiesta.
+        </p>
+      )}
+    </article>
+  )
+}
+
+/** Lo que se paga alrededor, solo con precios que se conocen. */
+function Pista({ vecinos, zona }: { vecinos: Local[]; zona: string }) {
+  const de = (k: Concepto) => vecinos.flatMap((v) => (v.precios[k] ? [medio(v.precios[k]!)] : [])).sort((a, b) => a - b)
+  const copas = de('copa')
+  if (copas.length < 2) return null
+  const [min, max] = [Math.round(copas[0]), Math.round(copas.at(-1)!)]
+  return <p className="nota pista">Para que te hagas una idea: en {zona} la copa va de {euros([min, max])} en los {copas.length} garitos que ya han cantado.</p>
+}
+
+const telefono = (t: string) => t.replace(/^\+34(\d{3})(\d{2,3})(\d{2,3})(\d{0,3})$/, (_, a, b, c, d) => [a, b, c, d].filter(Boolean).join(' '))

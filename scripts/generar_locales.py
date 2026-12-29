@@ -1,0 +1,439 @@
+"""Genera los datos de la app en public/datos/:
+  madrid.json / resto.json   locales (Madrid va aparte para que el móvil cargue rápido)
+  zonas.json                 provincias, municipios y barrios
+  barrios.json               polígonos de los barrios
+  fichas.json                precios, horarios y taquillas con su fuente
+  rutas.json                 las rutas de la casa
+Uso: python3 scripts/generar_locales.py <sitios.parquet> <barrios.parquet> [osm.json]
+Necesita: pip install pyarrow numpy shapely
+"""
+import collections
+import hashlib
+import json
+import math
+import os
+import re
+import sys
+import unicodedata
+
+import numpy as np
+import pyarrow.parquet as pq
+from shapely import STRtree, from_wkb, points
+from shapely.geometry import mapping
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TIPOS = ["discoteca", "pub", "cocteleria", "directo", "karaoke"]
+DE_CATEGORIA = {
+    "dance_club": "discoteca", "nightlife_venue": "discoteca", "salsa_club": "discoteca",
+    "pub": "pub", "irish_pub": "pub", "dive_bar": "pub", "gay_bar": "pub", "hookah_bar": "pub", "bar": "pub",
+    "cocktail_bar": "cocteleria", "lounge": "cocteleria", "piano_bar": "cocteleria", "beach_bar": "cocteleria",
+    "music_venue": "directo", "comedy_club": "directo", "jazz_and_blues_venue": "directo", "karaoke_venue": "karaoke",
+}
+MINIMO = {"music_venue": 0.7, "bar": 0.6, "pub": 0.6, "lounge": 0.7}
+PROVINCIAS = ("Álava,Albacete,Alicante,Almería,Ávila,Badajoz,Illes Balears,Barcelona,Burgos,Cáceres,Cádiz,Castellón,"
+              "Ciudad Real,Córdoba,A Coruña,Cuenca,Girona,Granada,Guadalajara,Gipuzkoa,Huelva,Huesca,Jaén,León,Lleida,"
+              "La Rioja,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Asturias,Palencia,Las Palmas,Pontevedra,Salamanca,"
+              "Santa Cruz de Tenerife,Cantabria,Segovia,Sevilla,Soria,Tarragona,Teruel,Toledo,Valencia,Valladolid,"
+              "Bizkaia,Zamora,Zaragoza,Ceuta,Melilla").split(",")
+
+# Cómo se conoce de noche a cada barrio oficial de Madrid
+APODOS = {
+    "Universidad": "Malasaña", "Justicia": "Chueca", "Embajadores": "Lavapiés", "Cortes": "Huertas",
+    "Palacio": "La Latina y Ópera", "Sol": "Sol y Gran Vía", "Ríos Rosas": "Ponzano", "Gaztambide": "Moncloa",
+    "Cuatro Caminos": "Azca", "Trafalgar": "Olavide", "Hispanoamérica": "Costa Fleming",
+    "Villaverde Alto, Casco Histórico de Villaverde": "Villaverde Alto", "Casco Histórico de Vallecas": "Villa de Vallecas",
+    "Casco Histórico de Vicálvaro": "Vicálvaro",
+}
+
+
+def norma(t):
+    t = unicodedata.normalize("NFD", t.lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s,]", " ", t)).strip()
+
+
+# Lo que no es un local al que salir: promotoras, academias, discomóviles, locales de contactos...
+FUERA = re.compile(
+    r"\b(listas?|entradas|guest ?list|vip list|reservados?|promo\w*|rrpp|relaciones publicas|(disco|discoteca)s? ?movil\w*|"
+    r"moviles|dj school|escuela|escola|academia|class\w*|clases|danza|dansa|dance studio|estudio|conservatori\w*|ayuntamiento|"
+    r"ajuntament|asociacion|associacio|parroquia|iglesia|hotel|hostal|motel|apartament\w*|inmobiliaria|propert\w*|barber\w*|"
+    r"peluqueria|estanco|farmacia|gimnasio|gym|fitness|tienda|shop|store|taller|autoescuela|festival|fest|verbena|fiestas?|"
+    r"eventos?|events?|catering|sonido|sound|produccion\w*|producciones|producions|records|discos|strip\w*|swing(er|ers)?|"
+    r"liberal\w*|whisk\w*ria|erotic\w*|sexy?|chicas|escorts?|table dance|puticlub|sauna|contactos|erasmus|casino|bingo|"
+    r"apuestas|juego|polideportivo|urbanizacion|parking|heladeria|churreria|pasteleria|panaderia|pizzeria|kebab|burger|"
+    r"hamburgueseria|pescaderia|carniceria|supermercado|infantil|kids|play\w*|ludoteca|juzgado|animacion\w*|agencia|agency|"
+    r"travel|viajes|bodas|wedding\w*|fotogra\w*|marketing|consulting|abogad\w*|clinica|dental|colegio|residencia|camping|"
+    r"caravan\w*|piscina|padel|tenis|futbol|golf|nautico|hipic\w*|ajedrez|limusina\w*|taxi|alquiler|rent|joven|hub|"
+    r"comunidad de propietarios|ropa|moda|joyeria|loca fm|muevete|lets|s l u?|c b)\b")
+FUERA_DIRECTO = re.compile(
+    r"\b(municipal|cultura\w*|cultural|auditori\w*|plaza|placa|plaça|parque|parc|jardines|castillo|castell|palacio|palau|"
+    r"museo|museu|museum|orquesta|orquestra|banda|coro|coral|cor|ensayo|assaig|penas?|falla|feria\w*|recinto|estadi\w*|arena|"
+    r"carpa|salon|salones|celebraciones|cortijo|finca|instituto|centro|centre|centro civico|civivox|biblioteca|universidad|"
+    r"musica y|musical|filarmonica|sociedad|unio|school|tour|show|titeres|teatro|teatre|antzokia|cine|cinema|restaurante?|"
+    r"guitar\w*|piano|cantante|duo|trio|grupo|mariachi\w*|flashmob|torre|poligono|locales|judo|tiro|rehearsal|studio|estudios?|wizink|recarga|tanatorio)\b")
+FUERA_COPAS = re.compile(
+    r"^(restaurante?|cafeteria|cerveceria|cervesseria|la cerveceria|bodega|bodeguita|bodegita|meson|asador|taberna|tasca|"
+    r"marisqueria|granja|forn|bar cafeteria|bar restaurante?|bocateria|sidreria|gastrobar|chiringuito|churreria|el meson)\b|"
+    r"\b(restaurante?|tapas|tapeo|pizza|sushi|desayunos|bocadillos|arroceria|gastro ?bar|cafeteria)\b")
+SI_DIRECTO = re.compile(
+    r"\b(salas?|\w*club|pub|bar|rock\w*|jazz|blues|live|disco\w*|cafe|concert\w*|cabaret|tablao|flamenc\w*|lounge|night|"
+    r"copas|karaoke|metal|punk|indie|groove|soul|funk|vinyl|vinilo|stage|backstage|ballroom|dance|dj|cerve\w*|irish|comedy)\b")
+SI_BAR = re.compile(r"\b(pub|discoteca|disco|copas|karaoke|coctel\w*|cocktails?|night)\b")
+VACIAS = re.compile(r"\b(discotecas?|disco|pub|sala|club|the|bar|el|la|los|las|cafe|copas|teatro|karaoke|lounge|cocktail|oficial)\b")
+
+# Etiquetas solo cuando el propio nombre o la categoría lo dicen
+MUSICA = [
+    ("techno", r"\btechno\b"), ("house", r"\b(tech|deep|afro) ?house\b"), ("rock", r"\b(rock|heavy|metal|punk)\b"),
+    # Ni "La Latina" es un baile ni "La Habana" pone salsa por fuerza
+    ("latina", r"\b(salsa|bachata|latin|latinos?|merengue|mambo)\b|(?<!\bla )\blatina\b"),
+    ("reguetón", r"\b(reggaeton|regueton|perreo)\b"), ("flamenco", r"\b(flamenc\w*|rumba|sevillanas|tablao)\b"),
+    ("jazz y blues", r"\b(jazz|blues|swing)\b"), ("indie", r"\bindie\b"), ("80s-90s", r"\b(80s?|90s?|ochentas?|noventas?)\b"),
+    ("hip hop", r"\b(hip ?hop|rap)\b"), ("reggae", r"\breggae\b"),
+]
+MUSICA_CATEGORIA = {"salsa_club": "latina", "jazz_and_blues_venue": "jazz y blues"}
+OFRECE_CATEGORIA = {"gay_bar": "lgtbi", "hookah_bar": "cachimba", "karaoke_venue": "karaoke", "comedy_club": "comedia",
+                    "cocktail_bar": "cócteles", "beach_bar": "terraza", "music_venue": "conciertos", "piano_bar": "piano",
+                    "jazz_and_blues_venue": "conciertos"}
+HORA = r"\d{1,2}:\d{2}-\d{1,2}:\d{2}"
+DIA = r"(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?"
+HORARIO = re.compile(rf"^(?:24/7|(?:(?:{DIA})(?:,(?:{DIA}))* )?(?:{HORA}(?:,{HORA})*|off)(?:; ?(?:(?:{DIA})(?:,(?:{DIA}))* )(?:{HORA}(?:,{HORA})*|off))*)$")
+
+
+def horario_simple(h):
+    """Deja el horario de OSM en la forma sencilla que entiende la app, o None si es más complicado."""
+    if not h:
+        return None
+    partes = [p.strip() for p in re.sub(r'\s*"[^"]*"', "", h).split(";")]
+    partes = [re.sub(r"\s*,\s*", ",", p) for p in partes if p and not re.match(r"^(PH|SH)\b", p)]
+    partes = [re.sub(r",(PH|SH)\b|\b(PH|SH),", "", p) for p in partes]
+    r = re.sub(r"(?<![\d:])(\d):", r"0\1:", "; ".join(partes))
+    r = re.sub(r"((?:Mo|Tu|We|Th|Fr|Sa|Su)):? +(?=\d)", r"\1 ", r)
+    return r if HORARIO.match(r) else None
+
+
+def titulo(n):
+    if n.isupper() and len(n) > 6 and " " in n:
+        n = " ".join(p if i and p in ("DJ", "II", "III", "IV", "VIP") else
+                     (p.lower() if i and p.lower() in ("de", "del", "la", "el", "las", "los", "y", "en") else p.capitalize())
+                     for i, p in enumerate(n.split(" ")))
+    return n
+
+
+def nucleo(nombre, ciudad=""):
+    n = VACIAS.sub(" ", norma(nombre))
+    if ciudad:
+        n = n.replace(norma(ciudad), " ")
+    return re.sub(r"[\s,]+", "", n) or re.sub(r"\s", "", norma(nombre))
+
+
+def metros(a, b):
+    k = math.cos(math.radians(a["lat"]))
+    return math.hypot((a["lon"] - b["lon"]) * k, a["lat"] - b["lat"]) * 111320
+
+
+def etiquetas(nombre, cat):
+    n = norma(nombre)
+    mus = [m for m, r in MUSICA if re.search(r, n)]
+    if MUSICA_CATEGORIA.get(cat) and MUSICA_CATEGORIA[cat] not in mus:
+        mus.append(MUSICA_CATEGORIA[cat])
+    of = [OFRECE_CATEGORIA[cat]] if cat in OFRECE_CATEGORIA else []
+    if "karaoke" in n and "karaoke" not in of:
+        of.append("karaoke")
+    return mus, of
+
+
+def limpia_url(u):
+    if not u or not re.match(r"https?://", u):
+        return None
+    u = re.sub(r"[?&](utm_|fbclid|gclid|y_source)[^#]*", "", u).rstrip("/")
+    return u[8:] if u.startswith("https://") else u
+
+
+def usuario_ig(urls):
+    for u in urls or []:
+        m = re.search(r"instagram\.com/([\w.]+)/?(?:\?|$)", u or "")
+        if m and m[1] not in ("p", "explore", "reel", "stories"):
+            return m[1]
+    return None
+
+
+def de_overture(ruta, extras):
+    for x in pq.read_table(ruta).to_pylist():
+        dirs = (x["addresses"] or [{}])[0]
+        if dirs.get("country") != "ES" or not x["taxonomy"] or not (x["names"] or {}).get("primary"):
+            continue
+        if x["operating_status"] in ("permanently_closed", "temporarily_closed"):
+            continue
+        cat, cp = x["taxonomy"]["primary"], (dirs.get("postcode") or "").strip()
+        nombre = re.sub(r"\s+", " ", x["names"]["primary"]).strip(" .-·")
+        n = norma(nombre)
+        extra = next((e for e in extras if cp.startswith(e["cp"]) and re.search(e["busca"], n)), None)
+        if extra:
+            tipo = extra["tipo"]
+        else:
+            if cat not in DE_CATEGORIA or x["confidence"] < MINIMO.get(cat, 0.55):
+                continue
+            if not n or len(nombre) > 60 or re.search(r"\d{6}", n) or FUERA.search(n):
+                continue
+            if cat == "bar" and not SI_BAR.search(n):
+                continue
+            tipo = DE_CATEGORIA[cat]
+            if tipo == "directo" and (FUERA_DIRECTO.search(n) or not SI_DIRECTO.search(n)):
+                continue
+            if tipo in ("pub", "cocteleria") and FUERA_COPAS.search(n):
+                continue
+            if re.search(r"\b(discoteca|disco)\b", n):
+                tipo = "discoteca"
+            elif "karaoke" in n:
+                tipo = "karaoke"
+            elif cat == "bar" and re.search(r"coctel|cocktail", n):
+                tipo = "cocteleria"
+        mus, of = etiquetas(nombre, cat)
+        web = next((u for u in x["websites"] or [] if not re.search(r"facebook|instagram|google\.", u)), None)
+        fb = next((u for u in x["socials"] or [] if "facebook.com" in u), None)
+        yield {"id": x["id"].replace("-", "")[:12], "nombre": titulo(nombre), "tipo": tipo, "lon": round(x["bbox"]["xmin"], 5),
+               "lat": round(x["bbox"]["ymin"], 5), "dir": (dirs.get("freeform") or "").strip(" ,"), "cp": cp,
+               "pueblo": norma(dirs.get("locality") or ""), "web": limpia_url(web), "tel": (x["phones"] or [None])[0], "ig": usuario_ig(x["socials"]),
+               "fb": limpia_url(fb), "horario": None, "musica": mus, "ofrece": of, "conf": x["confidence"]}
+
+
+def de_osm(ruta):
+    for e in json.load(open(ruta))["elements"]:
+        t, c = e.get("tags", {}), e.get("center", e)
+        if not t.get("name") or FUERA.search(norma(t["name"])) or any(k.startswith("disused") for k in t):
+            continue
+        n, am = norma(t["name"]), t.get("amenity")
+        tipo = {"nightclub": "discoteca", "pub": "pub", "karaoke_box": "karaoke", "music_venue": "directo"}.get(am)
+        if am == "bar" and (SI_BAR.search(n) or t.get("cocktails") == "yes" or t.get("bar") == "cocktail"):
+            tipo = "cocteleria"  # un bar corriente solo sirve para completar datos, no para añadirlo
+        if tipo == "pub" and FUERA_COPAS.search(n):
+            tipo = None
+        mus, of = etiquetas(t["name"], "")
+        for clave, val in (("live_music", "conciertos"), ("karaoke", "karaoke"), ("outdoor_seating", "terraza"),
+                           ("billiards", "billar"), ("darts", "dardos"), ("cocktails", "cócteles"), ("food", "comida")):
+            if t.get(clave) == "yes":
+                of.append(val)
+        if t.get("lgbtq") in ("primary", "only", "welcome", "friendly") or t.get("gay") == "yes":
+            of.append("lgtbi")
+        if t.get("wheelchair") == "yes":
+            of.append("accesible")
+        ig = t.get("contact:instagram") or ""
+        yield {"id": hashlib.sha1(f"osm/{e['type']}/{e['id']}".encode()).hexdigest()[:12], "nombre": t["name"], "tipo": tipo, "lon": round(c["lon"], 5),
+               "lat": round(c["lat"], 5), "cp": t.get("addr:postcode", ""), "pueblo": norma(t.get("addr:city", "")),
+               "dir": ", ".join(v for v in (t.get("addr:street"), t.get("addr:housenumber")) if v),
+               "web": limpia_url(t.get("website") or t.get("contact:website")),
+               "tel": t.get("phone") or t.get("contact:phone"),
+               "ig": usuario_ig([ig]) if "/" in ig else (ig.lstrip("@") or None), "fb": None,
+               "horario": horario_simple(t.get("opening_hours")), "musica": mus, "ofrece": list(dict.fromkeys(of)),
+               "conf": 0.8}
+
+
+class Rejilla:
+    """Busca vecinos cercanos sin comparar todos con todos."""
+
+    def __init__(self):
+        self.c = collections.defaultdict(list)
+
+    def pon(self, x):
+        self.c[int(x["lon"] * 400), int(x["lat"] * 400)].append(x)
+
+    def cerca(self, x, m):
+        a, b = int(x["lon"] * 400), int(x["lat"] * 400)
+        return [y for i in (-1, 0, 1) for j in (-1, 0, 1) for y in self.c.get((a + i, b + j), ()) if metros(x, y) <= m]
+
+
+def iguales(x, y):
+    a, b = nucleo(x["nombre"], x["muni"]), nucleo(y["nombre"], y["muni"])
+    return a == b or (min(len(a), len(b)) >= 5 and (a in b or b in a))
+
+
+# Overture no trae el polígono de Alicante ciudad, y en estos casos se usa el nombre oficial
+NOMBRES = {"L'Alacantí": "Alicante", "Lérida": "Lleida", "Gerona": "Girona", "Orense": "Ourense", "La Coruña": "A Coruña"}
+
+
+def en_castellano(n):
+    comun = dict(n["common"] or [])
+    nombre = re.sub(r"\s*/.*", "", comun.get("es") or n["primary"])
+    return NOMBRES.get(nombre, nombre)
+
+
+# Distritos con número, plazas sueltas y polígonos industriales
+NO_ES_BARRIO = re.compile(r"^((distrito?|districte|seccion|sector|zona) ?\w{0,2}$|(plaza|placa|placeta|plazuela|glorieta|puerta del sol|poligono|puerto de)\b)")
+
+
+class Mapa:
+    """Municipio y barrio de cada punto."""
+
+    def __init__(self, ruta):
+        t = pq.read_table(ruta, columns=["subtype", "names", "geometry"]).to_pylist()
+        self.p = [x for x in t if x["subtype"] in ("locality", "macrohood", "neighborhood", "microhood")]
+        self.g = from_wkb([x["geometry"] for x in self.p])
+        self.area = [g.area for g in self.g]
+        self.arbol = STRtree(self.g)
+        self.acierto = {}
+
+    def situa(self, xs):
+        """Pone muni (nombre) y barrios {subtipo: índice del polígono} a cada local."""
+        pares = self.arbol.query(points([[x["lon"], x["lat"]] for x in xs]), predicate="within")
+        dentro = collections.defaultdict(list)
+        for i, j in pares.T:
+            dentro[i].append(j)
+        # Overture mezcla municipios y comarcas: gana el polígono cuyo nombre coincide con el de las direcciones
+        if not self.acierto:
+            voto = collections.defaultdict(lambda: [0, 0])
+            for i, js in dentro.items():
+                for j in js:
+                    if xs[i]["pueblo"] and self.p[j]["subtype"] == "locality":
+                        voto[j][0] += 1
+                        voto[j][1] += xs[i]["pueblo"] in self.nombres(j)
+            self.acierto = {j: b / a for j, (a, b) in voto.items()}
+        for i, x in enumerate(xs):
+            js = sorted(dentro[i], key=lambda j: self.area[j])
+            locs = [j for j in js if self.p[j]["subtype"] == "locality"]
+            loc = max(locs, key=lambda j: (round(self.acierto.get(j, 0), 1), -self.area[j]), default=None)
+            x["muni"] = en_castellano(self.p[loc]["names"]) if loc is not None else ""
+            x["barrios"] = {}
+            for j in js:
+                n = norma(self.p[j]["names"]["primary"])
+                if self.p[j]["subtype"] != "locality" and re.search(r"[a-zñ]{3}", n) and not NO_ES_BARRIO.match(n):
+                    x["barrios"].setdefault(self.p[j]["subtype"], j)
+
+    def nombres(self, j):
+        n = self.p[j]["names"]
+        return {norma(v) for v in re.split(r"\s*/\s*", n["primary"]) + [dict(n["common"] or []).get("es") or ""]}
+
+
+def principal():
+    lee = lambda n: json.load(open(os.path.join(RAIZ, "datos", n)))
+    mapa = Mapa(sys.argv[2])
+    todos, rej = [], Rejilla()
+    ov = sorted(de_overture(sys.argv[1], lee("extras.json")["extras"]), key=lambda x: -x["conf"])
+    mapa.situa(ov)
+    for x in ov:
+        ya = next((y for y in rej.cerca(x, 150) if iguales(x, y)), None)
+        if ya:
+            for k in ("web", "tel", "ig", "fb", "dir", "cp"):
+                ya[k] = ya[k] or x[k]
+            ya["musica"] = list(dict.fromkeys(ya["musica"] + x["musica"]))
+            continue
+        rej.pon(x)
+        todos.append(x)
+    print("Overture:", len(todos))
+
+    if len(sys.argv) > 3:
+        nuevos = casados = 0
+        osm = list(de_osm(sys.argv[3]))
+        mapa.situa(osm)
+        for o in osm:
+            ya = next((y for y in rej.cerca(o, 120) if iguales(o, y)), None)
+            if ya:
+                casados += 1
+                for k in ("web", "tel", "ig", "horario", "dir", "cp"):
+                    ya[k] = ya[k] or o[k]
+                ya["ofrece"] = list(dict.fromkeys(ya["ofrece"] + o["ofrece"]))
+                if o["tipo"] == "discoteca":
+                    ya["tipo"] = "discoteca"
+            elif o["tipo"]:
+                nuevos += 1
+                rej.pon(o)
+                todos.append(o)
+        print("OSM: completa", casados, "y añade", nuevos)
+
+    # Provincia por código postal; si falta, la del vecino más próximo que lo tenga
+    bien = lambda x: re.fullmatch(r"\d{5}", x["cp"]) and 1 <= int(x["cp"][:2]) <= 52
+    ok = [x for x in todos if bien(x) and x["muni"]]
+    pos = np.array([[x["lon"] * 0.77, x["lat"]] for x in ok])
+    for x in todos:
+        v = x if bien(x) and x["muni"] else ok[int(((pos - [x["lon"] * 0.77, x["lat"]]) ** 2).sum(1).argmin())]
+        x["prov"], x["cp_aprox"] = int(v["cp"][:2]) - 1, v["cp"]
+        x["muni"] = x["muni"] or v["muni"]
+        x["cp"] = x["cp"] if bien(x) else ""
+    # Un municipio está en una sola provincia: la que más se repite entre sus locales
+    votos = collections.defaultdict(collections.Counter)
+    for x in todos:
+        votos[x["muni"], round(x["lon"]), round(x["lat"])][x["prov"]] += 1
+    for x in todos:
+        x["prov"] = votos[x["muni"], round(x["lon"]), round(x["lat"])].most_common(1)[0][0]
+
+    # Fichas con precio, horario y taquilla
+    def casa(busca, cp):
+        q = [x for x in todos if x["cp_aprox"].startswith(cp if x["cp"] else cp[:3])
+             and any(re.search(busca, norma(n)) for n in (x["nombre"], x.get("antes", "")))]
+        if not q:
+            print("  sin casar:", busca, cp)
+        return max(q, key=lambda x: (x["conf"] == 2, x["tipo"] in ("discoteca", "directo"), x["conf"]), default=None)
+
+    org, fichas = lee("fichas.json"), {}
+    for f in org["fichas"]:
+        x = casa(f["busca"], f["cp"])
+        if not x:
+            continue
+        if f.get("duplica"):  # la misma sala dada de alta dos veces con otro nombre
+            todos = [y for y in todos if y is x or not re.search(f["duplica"], norma(y["nombre"])) or metros(x, y) > 6000]
+        x["antes"], x["nombre"], x["tipo"], x["conf"] = x["nombre"], f.get("alias", x["nombre"]), f.get("tipo", x["tipo"]), 2
+        fichas[x["id"]] = {k: v for k, v in f.items() if k not in ("busca", "cp", "alias", "tipo", "duplica")}
+    rutas = [{"nombre": r["nombre"], "texto": r["texto"], "paradas": [x["id"] for x in (casa(*q) for q in r["paradas"]) if x]}
+             for r in lee("rutas.json")["rutas"]]
+
+    # Zonas: barrios en las ciudades grandes, el municipio entero en el resto
+    por_muni = collections.defaultdict(list)
+    for x in todos:
+        por_muni[x["muni"], x["prov"]].append(x)
+    ciudades, zonas, poligonos = [], [], []
+    for (muni, prov), xs in sorted(por_muni.items(), key=lambda t: -len(t[1])):
+        ic = len(ciudades)
+        ciudades.append([muni, prov])
+        orden = ("microhood", "neighborhood", "macrohood") if muni in ("Madrid", "Barcelona") else ("neighborhood", "macrohood", "microhood")
+        grupos = collections.defaultdict(list)
+        for x in xs:
+            grupos[next((x["barrios"][s] for s in orden if s in x["barrios"]), None)].append(x)
+        if len(xs) < 40 or len(grupos) < 4 or len(grupos[None]) > len(xs) * 0.5:
+            grupos = {None: xs}
+        for j, ys in sorted(grupos.items(), key=lambda t: -len(t[1])):
+            if not ys:
+                continue
+            oficial = en_castellano(mapa.p[j]["names"]) if j is not None else None
+            nombre = (APODOS.get(oficial, oficial) if muni == "Madrid" else oficial) if oficial else (muni if len(grupos) == 1 else f"{muni}, otras zonas")
+            nombre = nombre[0].upper() + nombre[1:]
+            iz = len(zonas)
+            zonas.append([nombre, oficial if oficial and oficial.lower() != nombre.lower() else 0, ic, int(j is not None),
+                          round(float(np.median([y["lon"] for y in ys])), 4), round(float(np.median([y["lat"] for y in ys])), 4)])
+            for y in ys:
+                y["zona"] = iz
+            if j is not None:
+                g = mapa.g[j].simplify(0.00006 if muni == "Madrid" else 0.0003)
+                poligonos.append({"type": "Feature", "id": iz, "properties": {}, "geometry": mapping(g)})
+
+    todos.sort(key=lambda x: -x["conf"])
+    if len({x["id"] for x in todos}) != len(todos):
+        sys.exit("Hay identificadores repetidos: alarga el recorte de id")
+    filas = {True: [], False: []}
+    for x in todos:
+        f = [x["id"], x["nombre"], TIPOS.index(x["tipo"]), x["lon"], x["lat"], x["zona"], x["dir"], x["cp"], x["web"], x["tel"],
+             x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"], x["musica"], x["ofrece"]]
+        f = [0 if v in (None, "", []) and i > 5 else v for i, v in enumerate(f)]
+        while f[-1] == 0 and len(f) > 6:
+            f.pop()
+        filas[PROVINCIAS[x["prov"]] == "Madrid"].append(f)
+
+    def redondea(c):
+        return [round(v, 5) for v in c] if isinstance(c[0], float) else [redondea(v) for v in c]
+    for p in poligonos:
+        p["geometry"] = {"type": p["geometry"]["type"], "coordinates": redondea(p["geometry"]["coordinates"])}
+
+    sal = os.path.join(RAIZ, "public", "datos")
+    os.makedirs(sal, exist_ok=True)
+    escribe = lambda n, d: json.dump(d, open(os.path.join(sal, n), "w"), ensure_ascii=False, separators=(",", ":"))
+    escribe("madrid.json", filas[True])
+    escribe("resto.json", filas[False])
+    escribe("zonas.json", {"tipos": TIPOS, "provincias": PROVINCIAS, "ciudades": ciudades, "zonas": zonas})
+    escribe("barrios.json", {"type": "FeatureCollection", "features": poligonos})
+    escribe("fichas.json", {"consultado": org["consultado"], "fichas": fichas})
+    escribe("rutas.json", rutas)
+    print(len(todos), "locales;", len(filas[True]), "en Madrid;", len(fichas), "con ficha;",
+          sum(1 for x in todos if x["horario"]), "con horario OSM;", len(poligonos), "barrios en",
+          len({zonas[p["id"]][2] for p in poligonos}), "ciudades")
+    print(collections.Counter(x["tipo"] for x in todos).most_common())
+
+
+principal()

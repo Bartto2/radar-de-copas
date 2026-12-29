@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { fraseEstado, TIPO } from '../lib/frases'
+import { estado } from '../lib/horario'
+import { bebida, euros, nivel } from '../lib/precio'
+import { distancia, metros } from '../lib/ruta'
+import type { Lugares } from '../lib/datos'
+import type { Local, Punto } from '../lib/tipos'
+import { Coctel } from './Coctel'
+import { Icono } from './Iconos'
+import { Tique } from './Piezas'
+
+export interface Contexto {
+  lugares: Lugares
+  ahora: (lon: number) => number
+  yo: Punto | null
+  favoritos: Set<string>
+  abre: (id: string) => void
+}
+
+export const dondeEsta = (l: Local, { zonas, ciudades }: Lugares) => {
+  const z = zonas[l.zona]
+  const ciudad = ciudades[z.ciudad].nombre
+  return z.esBarrio && ciudad !== 'Madrid' ? `${z.nombre}, ${ciudad}` : z.nombre
+}
+
+export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactNode }) {
+  const ahora = c.ahora(l.lon)
+  const e = estado(l.horario, ahora)
+  const n = nivel(l)
+  const b = bebida(l)
+  return (
+    <li className="tarjeta">
+      <button onClick={() => c.abre(l.id)}>
+        <Coctel tipo={l.tipo} nivel={n} />
+        <span className="datos">
+          <strong>{l.nombre}{c.favoritos.has(l.id) && <i className="pecado"><Icono n="corazon" lleno /></i>}</strong>
+          <small>{TIPO[l.tipo].uno} · {dondeEsta(l, c.lugares)}{c.yo && ` · ${distancia(metros(c.yo, [l.lon, l.lat]))}`}</small>
+          {e && <small className={e.abierto ? 'abierto' : 'cerrado'}>{fraseEstado(e, Math.floor(ahora / 1440)).corto}</small>}
+        </span>
+        <span className={`precios nivel${n}`}>
+          {l.precios.entrada && <span><small>Entrada</small><Tique p={l.precios.entrada} /></span>}
+          {b && <span><small>{b.concepto === 'copa' ? 'Copa' : b.concepto === 'coctel' ? 'Cóctel' : 'Cerveza'}</small><b>{euros(b.precio.rango)}</b></span>}
+          {!l.precios.entrada && !b && <span className="mudo">¿? €</span>}
+        </span>
+      </button>
+      {extra}
+    </li>
+  )
+}
+
+const TANDA = 30
+
+export function Lista({ locales, c, vacio }: { locales: Local[]; c: Contexto; vacio: ReactNode }) {
+  const [tope, setTope] = useState(TANDA)
+  const fin = useRef<HTMLLIElement>(null)
+  const quedan = locales.length > tope
+  useEffect(() => {
+    if (!quedan) return
+    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) setTope((t) => t + TANDA) }, { rootMargin: '600px' })
+    o.observe(fin.current!)
+    return () => o.disconnect()
+  }, [quedan, tope])
+  if (!locales.length) return vacio
+  return (
+    <ul className="lista">
+      {locales.slice(0, tope).map((l) => <Tarjeta key={l.id} l={l} c={c} />)}
+      {quedan && <li ref={fin} className="mas">Hay {locales.length - tope} más…</li>}
+    </ul>
+  )
+}

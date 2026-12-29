@@ -1,0 +1,40 @@
+{
+  "_nota": "Rutas de la casa: cada parada es [nombre a buscar, código postal]. El generador las pasa a identificadores.",
+  "rutas": [
+    {
+      "nombre": "Malasaña canalla",
+      "texto": "Cañas, rock y cero dignidad.",
+      "paradas": [["^el penta$", "28004"], ["^la via lactea$", "28004"], ["^tupperware$", "28004"], ["^cafe la palma$", "28015"], ["siroco$", "28015"]]
+    },
+    {
+      "nombre": "Meñique arriba",
+      "texto": "Cócteles de postín. La compostura, hasta el tercero.",
+      "paradas": [["^1862 dry bar$", "28004"], ["chicote", "28013"], ["^salmon guru$", "28014"]]
+    },
+    {
+      "nombre": "Chueca con purpurina",
+      "texto": "Mañana te saldrá brillo hasta en el café.",
+      "paradas": [["chicote", "28013"], ["^delirio", "28004"], ["^toni 2", "28004"]]
+    },
+    {
+      "nombre": "Mañana hay examen",
+      "texto": "Moncloa y Argüelles, a precio de becario.",
+      "paradas": [["chapandaz", "28015"], ["^copernico$", "28015"], ["^unas chung lee$", "280"], ["^cats", "28003"]]
+    },
+    {
+      "nombre": "Camisa planchada",
+      "texto": "Barrio de Salamanca. El portero mira los zapatos.",
+      "paradas": [["^istar$", "28001"], ["^goya social club$", "28001"], ["^vandido$", "280"]]
+    },
+    {
+      "nombre": "Con la música en directo",
+      "texto": "Chamberí con guitarras: vienes por el concierto y te quedas por la barra.",
+      "paradas": [["clamores", "28010"], ["^honky tonk", "28010"], ["^galileo galilei$", "28015"]]
+    },
+    {
+      "nombre": "Hasta que pongan las calles",
+      "texto": "Centro puro y duro. El desayuno va incluido en la mala cara.",
+      "paradas": [["^cafe berlin$", "28013"], ["eslava", "28013"], ["^independance", "280"], ["kapital", "280"]]
+    }
+  ]
+}
