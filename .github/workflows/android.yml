@@ -45,7 +45,7 @@ jobs:
           aapt2 dump badging "$APK" | tee ficha.txt
           grep -q "targetSdkVersion:'36'" ficha.txt
           # Ni un permiso, salvo el que se pone Android a sí mismo
-          ! grep "^uses-permission" ficha.txt | grep -v DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+          if grep "^uses-permission" ficha.txt | grep -v DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION; then exit 1; fi
 
           sudo chmod 666 /dev/kvm
           IMAGEN='system-images;android-35;google_apis;x86_64'
@@ -58,7 +58,7 @@ jobs:
           adb shell am start -W -n app.radardecopas/com.google.androidbrowserhelper.trusted.LauncherActivity
           sleep 15
           adb shell dumpsys activity activities | grep -m3 -E "topResumedActivity|app.radardecopas"
-          ! adb logcat -d | grep -A15 "FATAL EXCEPTION"
+          if adb logcat -d | grep -A15 "FATAL EXCEPTION"; then exit 1; fi
           adb shell pidof app.radardecopas
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
