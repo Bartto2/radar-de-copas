@@ -360,7 +360,7 @@ function Noche({ todo }: { todo: Todo }) {
     cabecera = <CabeceraFicha l={elegido} c={c} alPecar={() => peca(elegido)} alCerrar={cierra} />
     cuerpo = (
       <Ficha
-        key={elegido.id} l={elegido} c={c} consultado={espana?.consultado} vecinos={locales.filter((l) => l.zona === elegido.zona)} mio={aportes.some((a) => a.local_id === elegido.id)}
+        key={elegido.id} l={elegido} c={c} consultado={espana?.consultado} todos={locales} mio={aportes.some((a) => a.local_id === elegido.id)}
         alPecar={() => peca(elegido)} alRuta={() => setDialogo(rutas.length ? 'a-la-ruta' : 'nueva-ruta')} alChivar={() => setDialogo('chivato')}
         alCompartir={() => pasalo(elegido.nombre, `Te espero en ${elegido.nombre}. Si no vienes, lo entenderé. Mentira.`, `/g/${elegido.id}`)}
       />

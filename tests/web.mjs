@@ -68,7 +68,7 @@ const pruebas = {
     })
     await p.evaluate((id) => { location.hash = `/g/${id}` }, mudo)
     await p.getByText('En Google: no conocemos su taquilla').waitFor()
-    assert.match(await p.locator('.cuenta').innerText(), /En puerta o gratis/)
+    assert.match(await p.locator('.cuenta').innerText(), /En puerta o gratis\s+Suele costar \d+–\d+ €[^]*sitios parecidos de Madrid/)
   },
 
   async 'busca sin tildes por local, barrio y ciudad'({ abre }) {
@@ -335,7 +335,7 @@ const pruebas = {
     const p = await abre()
     await busca(p, 'malaba club', /Malaba Club/)
     await p.locator('.asa').click()
-    await p.getByRole('button', { name: 'Chivarse del precio' }).click()
+    await p.getByRole('button', { name: '¿Lo sabes tú? Chívate' }).click()
     const v = p.getByRole('dialog')
     await v.getByRole('button', { name: 'Soltarlo todo' }).click()
     await v.getByText('Suelta algo').waitFor()

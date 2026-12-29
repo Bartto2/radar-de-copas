@@ -6,7 +6,7 @@ import { cuantos, nombreZonas, norma, parecido, pasa, SIN_FILTROS } from './filt
 import { aplica, comoCambios, NADA } from './misdatos'
 import { clavePlaca, leePlaca } from './placa'
 import type { Placa } from './placa'
-import { bebida, corto, euros, gasto, nivel } from './precio'
+import { bebida, corto, euros, gasto, loNormal, nivel } from './precio'
 import { enlaceRuta, largo, minutosAPie, ordenaCerca } from './ruta'
 import type { Aporte, Cambio, Local, Resumen } from './tipos'
 import { CENTRO, vistaInicial } from './vista'
@@ -27,6 +27,15 @@ describe('precios', () => {
     expect(euros([0, 10])).toBe('0–10 €')
     expect(corto([3.5, 4.5])).toBe('3-5€')
     expect(corto([4.5, 4.5])).toBe('4,5€')
+  })
+  it('lo normal sale de los parecidos de su provincia y, si son pocos, de los demás', () => {
+    const sitio = (id: string, x: Partial<Local>) => local({ id: `${id}aaaaaaaaaa`, ...x })
+    const madrid = [5, 14, 16, 18, 20, 60].map((v) => sitio('28', { precios: { entrada: guia(v) } }))
+    const otros = [...madrid, ...Array(4).fill(sitio('28', { tipo: 'pub', precios: { cerveza: guia(3, 4) } }))]
+    expect(loNormal(sitio('28', {}), ['entrada'], otros)).toEqual({ concepto: 'entrada', cerca: true, rango: [14, 20] })
+    expect(loNormal(sitio('45', {}), ['entrada'], otros)).toEqual({ concepto: 'entrada', cerca: false, rango: [14, 20] })
+    expect(loNormal(sitio('28', { tipo: 'pub' }), ['copa', 'cerveza'], otros)).toEqual({ concepto: 'cerveza', cerca: true, rango: [4, 4] })
+    expect(loNormal(sitio('28', { tipo: 'karaoke' }), ['copa'], otros)).toBeNull()
   })
   it('el nivel sale de la copa y, si no hay, de lo que se sepa', () => {
     expect(nivel(local())).toBe(0)

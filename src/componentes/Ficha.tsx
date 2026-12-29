@@ -2,9 +2,9 @@ import { useDetalle } from '../lib/carga'
 import { dominio, direccionWeb, enlaceMaps, entradas } from '../lib/enlaces'
 import { CONCEPTO, EN_CENSO, etiqueta, fraseEstado, NIVEL, PENDIENTE, SIN_ENTRADA, TIPO } from '../lib/frases'
 import { DIAS_LARGOS, estado, nocheDe, tabla, tope } from '../lib/horario'
-import { bebida, euros, medio, nivel } from '../lib/precio'
+import { bebida, euros, loNormal, nivel } from '../lib/precio'
 import { CONCEPTOS } from '../lib/tipos'
-import type { Concepto, Local, Precio } from '../lib/tipos'
+import type { Local, Precio } from '../lib/tipos'
 import { Coctel } from './Coctel'
 import { Icono } from './Iconos'
 import { dondeEsta } from './Lista'
@@ -16,8 +16,8 @@ interface Props {
   c: Contexto
   /** Cuándo se consultaron los precios. */
   consultado?: string
-  /** Locales del mismo barrio, para dar una pista cuando no se sabe el precio. */
-  vecinos: Local[]
+  /** Los demás, para dar una pista cuando no se sabe el precio. */
+  todos: Local[]
   mio: boolean
   alPecar: () => void
   alRuta: () => void
@@ -47,7 +47,7 @@ const CENSO = 'https://datos.madrid.es/dataset/200085-0-censo-locales'
 const quien = (p: Precio) =>
   p.origen === 'gente' ? (p.votos === 1 ? 'lo dice 1 persona' : `lo dicen ${p.votos} personas`) : p.origen === 'yo' ? 'lo dices tú' : ''
 
-export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alCompartir }: Props) {
+export function Ficha({ l, c, consultado, todos, mio, alRuta, alChivar, alCompartir }: Props) {
   const ahora = c.ahora(l.lon)
   const hoy = Math.floor(ahora / 1440)
   const noche = nocheDe(ahora)
@@ -57,6 +57,9 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
   const n = nivel(l)
   const b = bebida(l)
   const { precios } = l
+  const suEntrada = precios.entrada ? null : loNormal(l, ['entrada'], todos)
+  const suCopa = b ? null : loNormal(l, ['copa', 'coctel', 'cerveza'], todos)
+  const falta = !b || !precios.entrada
   const ciudad = c.lugares.ciudades[c.lugares.zonas[l.zona].ciudad]
   const d = useDetalle(l.id)
   const venta = entradas({ ...l, ...d }, ciudad.nombre)
@@ -74,15 +77,20 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
           <div>
             <dt>Entrada</dt>
             <dd>{precios.entrada ? <Tique p={precios.entrada} /> : <i>{SIN_ENTRADA}</i>}</dd>
-            {l.incluye ? <dd className="nota">Con {l.incluye === 1 ? 'una copa' : `${l.incluye} copas`} dentro</dd> : <dd className="nota">{precios.entrada ? quien(precios.entrada) : 'No nos consta el precio'}</dd>}
+            {l.incluye ? <dd className="nota">Con {l.incluye === 1 ? 'una copa' : `${l.incluye} copas`} dentro</dd> : <dd className="nota">{precios.entrada ? quien(precios.entrada) : suEntrada ? <>Suele costar <span>{euros(suEntrada.rango)}</span></> : 'No nos consta el precio'}</dd>}
           </div>
           <div>
             <dt>{b ? CONCEPTO[b.concepto] : 'Copa'}</dt>
             <dd>{b ? <b>{euros(b.precio.rango)}</b> : <i>{PENDIENTE}</i>}</dd>
-            {b && <dd className="nota">{quien(b.precio)}</dd>}
+            {b ? <dd className="nota">{quien(b.precio)}</dd>
+              : suCopa && <dd className="nota">{suCopa.concepto === 'copa' ? 'Suele costar' : `${CONCEPTO[suCopa.concepto]}, unos`} <span>{euros(suCopa.rango)}</span></dd>}
           </div>
         </dl>
-        <p><b>{NIVEL[n].nombre}.</b> {NIVEL[n].pista}</p>
+        <p>
+          <b>{NIVEL[n].nombre}.</b> {NIVEL[n].pista}
+          {(suEntrada || suCopa) && ` Lo que suele costar sale de sitios parecidos ${(suCopa ?? suEntrada)!.cerca ? `de ${ciudad.provincia}` : 'de otras provincias'} que sí han cantado.`}
+        </p>
+        {!mio && falta && <button className="boton hueco" onClick={alChivar}><Icono n="chivato" />¿Lo sabes tú? Chívate</button>}
       </div>
 
       {menores.length > 0 && (
@@ -92,7 +100,6 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
           ))}
         </ul>
       )}
-      {!b && <Pista vecinos={vecinos} zona={c.lugares.zonas[l.zona].nombre} />}
 
       <div className="acciones">
         {venta && (
@@ -154,10 +161,12 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
         {d?.fb && <li><Icono n="facebook" /><a href={direccionWeb(d.fb)} target="_blank" rel="noreferrer">Facebook</a></li>}
       </ul>
 
-      <div className="chivar">
-        <p><b>{mio ? 'Ya te has chivado de este garito.' : '¿Cuánto te han clavado?'}</b> {mio ? 'Si ha cambiado algo, corrígelo.' : 'Chívate y enciende su neón para los demás.'}</p>
-        <button className="boton hueco" onClick={alChivar}><Icono n="chivato" />{mio ? 'Cambiar mi chivatazo' : 'Chivarse del precio'}</button>
-      </div>
+      {(mio || !falta) && (
+        <div className="chivar">
+          <p><b>{mio ? 'Ya te has chivado de este garito.' : '¿Cuánto te han clavado?'}</b> {mio ? 'Si ha cambiado algo, corrígelo.' : 'Chívate y enciende su neón para los demás.'}</p>
+          <button className="boton hueco" onClick={alChivar}><Icono n="chivato" />{mio ? 'Cambiar mi chivatazo' : 'Chivarse del precio'}</button>
+        </div>
+      )}
 
       {l.fuentes.length > 0 && (
         <p className="fuentes">
@@ -171,14 +180,5 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
 
 const Etiquetas = ({ de }: { de: string[] }) =>
   de.length ? <p className="etiquetas">{de.map((m) => <span key={m}>{etiqueta(m)}</span>)}</p> : <p className="nota">{PENDIENTE}</p>
-
-/** Lo que se paga alrededor, solo con precios que se conocen. */
-function Pista({ vecinos, zona }: { vecinos: Local[]; zona: string }) {
-  const de = (k: Concepto) => vecinos.flatMap((v) => (v.precios[k] ? [medio(v.precios[k]!)] : [])).sort((a, b) => a - b)
-  const copas = de('copa')
-  if (copas.length < 2) return null
-  const [min, max] = [Math.round(copas[0]), Math.round(copas.at(-1)!)]
-  return <p className="nota pista">Para que te hagas una idea: en {zona} la copa va de {euros([min, max])} en los {copas.length} garitos que ya han cantado.</p>
-}
 
 const telefono = (t: string) => t.replace(/^\+34(\d{3})(\d{2,3})(\d{2,3})(\d{0,3})$/, (_, a, b, c, d) => [a, b, c, d].filter(Boolean).join(' '))

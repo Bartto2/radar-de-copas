@@ -104,7 +104,7 @@ npx wrangler d1 execute BD --remote --command "DELETE FROM usuarios WHERE id = '
 
 2. En los secretos de GitHub, `ANDROID_CLAVE` (lo que saca `base64`) y `ANDROID_CLAVE_CONTRASENA`.
 3. *Actions → App de Android → Run workflow*. Al acabar deja un `.aab`, que es lo que se sube a [Play Console](https://play.google.com/console), y un `.apk` para probarla.
-4. En Play Console, *Integridad de la aplicación → Firma de aplicaciones* da la huella SHA-256. Ponla en la variable `HUELLAS_ANDROID` (varias, separadas por comas) y vuelve a publicar la web. Sin ella, la app sale con la barra del navegador.
+4. En Play Console, *Protegido con Play → Firma de aplicaciones* (el menú cambia a menudo) da la huella SHA-256 de la clave de firma de la app; no vale la de `subida.jks`. Ponla en la variable `HUELLAS_ANDROID` (varias, separadas por comas) y vuelve a publicar la web. Sin ella, la app sale con la barra del navegador.
 
 Lo que pide la ficha:
 
@@ -128,7 +128,7 @@ Lo que pide la ficha:
 
 Si no se sabe el horario de un local de Madrid, la ficha dice a qué hora tiene que cerrar como tarde, según lo que es en el censo y la [Orden de 21 de abril de 2022](https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF).
 
-Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licencia ODbL. Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, la ficha dice «Próximamente» (o «En puerta o gratis» si es la entrada): no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
+Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licencia ODbL. Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, la ficha dice «Próximamente» (o «En puerta o gratis» si es la entrada) y, aparte, lo que suelen cobrar los sitios del mismo tipo de los que sí se sabe: no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
 
 `public/datos/` va partido por provincias para que el móvil solo baje lo que mira: `28.json` (lo del mapa y la lista), `28-d.json` (lo que solo sale en la ficha) y `28-b.json` (polígonos de los barrios) son Madrid, con el código del INE; `espana.json` es el índice y `cambios.json`, lo nuevo y lo que ya no está. El identificador de cada local empieza por su provincia.
 

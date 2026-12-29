@@ -41,3 +41,17 @@ export function gasto(l: Local): number | null {
   if (!b && !e) return null
   return (e ? medio(e) : 0) + (b && !(e && l.incluye) ? medio(b.precio) : 0)
 }
+
+/**
+ * Lo que suelen cobrar los sitios del mismo tipo de los que sí se sabe: la mitad de en medio, en su provincia o, si son pocos,
+ * en todo lo cargado. Del primer concepto que se pueda. Es una pista: ni se filtra ni se ordena por ella.
+ */
+export function loNormal(l: Local, conceptos: Concepto[], todos: Local[]): { concepto: Concepto; rango: Rango; cerca: boolean } | null {
+  const parecidos = todos.filter((v) => v.tipo === l.tipo)
+  for (const cerca of [true, false]) for (const concepto of conceptos) {
+    const xs = parecidos.flatMap((v) => (v.precios[concepto] && (!cerca || v.id.slice(0, 2) === l.id.slice(0, 2)) ? [medio(v.precios[concepto])] : [])).sort((a, b) => a - b)
+    const en = (parte: number) => (xs.length - 1) * parte
+    if (xs.length >= 4) return { concepto, cerca, rango: [Math.round(xs[Math.floor(en(0.25))]), Math.round(xs[Math.ceil(en(0.75))])] }
+  }
+  return null
+}
