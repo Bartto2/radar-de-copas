@@ -4,7 +4,7 @@ name: App de Android
 # subirla si cambia algo de android/: lo que cambia en la web le llega solo.
 on:
   push:
-    paths: ['android/**', '.github/workflows/android.yml']
+    paths: ['android/**', '!android/ficha/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions: {}
@@ -48,11 +48,13 @@ jobs:
           if grep "^uses-permission" ficha.txt | grep -v DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION; then exit 1; fi
 
           sudo chmod 666 /dev/kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd" # si no, avdmanager lo guarda en un sitio y emulator lo busca en otro
+          mkdir -p "$ANDROID_AVD_HOME"
           IMAGEN='system-images;android-35;google_apis;x86_64'
           (yes || true) | sdkmanager --install emulator "$IMAGEN" > /dev/null
           echo no | avdmanager create avd -n movil -k "$IMAGEN" -d pixel_6
           emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulador.txt 2>&1 &
-          adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done' || { tail -30 emulador.txt; exit 1; }
           adb install "$APK"
           adb logcat -c
           adb shell am start -W -n app.radardecopas/com.google.androidbrowserhelper.trusted.LauncherActivity
