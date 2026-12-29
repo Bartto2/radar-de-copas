@@ -720,7 +720,7 @@ try {
       const c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-ES', extraHTTPHeaders: { 'x-ip': otraCasa() }, serviceWorkers: 'block' })
       await c.addInitScript(() => localStorage.setItem('radar-de-copas:18', 'si'))
       const p = await c.newPage()
-      p.setDefaultTimeout(8000)
+      p.setDefaultTimeout(process.env.CI ? 24_000 : 8000)
       p.on('dialog', (d) => d.dismiss())
       await corre(nombre, () => ataca(p, async (n, camino) => {
         await c.clearCookies()

@@ -11,6 +11,8 @@ import { arranca } from './servidor.mjs'
 const { chromium } = createRequire(import.meta.url)('playwright')
 const carpeta = mkdtempSync(join(tmpdir(), 'radar-'))
 const AHORA = new Date('2027-01-02T00:30:00Z') // sábado, 01:30 en Madrid: media ciudad abierta
+/** En GitHub el mapa se pinta sin tarjeta gráfica y todo va más despacio. */
+const LENTO = process.env.CI ? 3 : 1
 const MOVIL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 
 const pruebas = {
@@ -29,15 +31,15 @@ const pruebas = {
 
   async 'el mapa pinta los cócteles y se pueden tocar'({ abre }) {
     const p = await abre()
-    await p.waitForTimeout(2500)
+    await p.waitForTimeout(2500 * LENTO)
     const colores = await cuentaColores(p, { tique: [247, 240, 82], magenta: [255, 46, 136], cian: [25, 227, 255] }, { x: 0, y: 130, width: 390, height: 500 })
     assert(colores.tique > 1500, `faltan tiques de entrada en el mapa (${colores.tique} píxeles)`)
     await busca(p, 'la via lactea', /La Vía Láctea/)
-    await p.waitForTimeout(1500)
+    await p.waitForTimeout(1500 * LENTO)
     await p.getByRole('button', { name: 'Cerrar la ficha' }).click()
     await p.getByText('garitos con ese nombre').waitFor() // vuelve a la búsqueda
     await p.getByRole('button', { name: 'Borrar la búsqueda' }).click()
-    await p.waitForTimeout(800)
+    await p.waitForTimeout(800 * LENTO)
     // El local ha quedado en mitad del hueco que dejaba la ficha
     const alto = 844 - 66 - 60
     await p.touchscreen.tap(195, 66 + (alto - Math.round(alto * 0.56)) / 2)
@@ -380,7 +382,7 @@ const pruebas = {
   async 'la hoja sigue al dedo'({ abre }) {
     const p = await abre()
     const altura = () => p.locator('.hoja').getAttribute('data-altura')
-    const hoja = async (de, a) => { await desliza(p, 195, de, a); await p.waitForTimeout(450) }
+    const hoja = async (de, a) => { await desliza(p, 195, de, a); await p.waitForTimeout(450 * LENTO) }
     assert.equal(await altura(), 'baja')
     await hoja(735, 380)
     assert.equal(await altura(), 'media')
@@ -412,7 +414,7 @@ const pruebas = {
     const p = await abre()
     await p.getByRole('button', { name: '¿Dónde la lío?' }).click()
     await p.getByText('El radar está eligiendo').waitFor()
-    await p.locator('.ficha').waitFor({ timeout: 9000 })
+    await p.locator('.ficha').waitFor({ timeout: 9000 * LENTO })
   },
 
   async 'con la ubicación salen los más cercanos'({ abre }) {
@@ -445,7 +447,7 @@ const pruebas = {
       const casa = await p.evaluate(async () => (await (await fetch('datos/espana.json')).json()).rutas[0])
       for (const camino of ['/', '/barrios', '/rutas', `/r/${encodeURIComponent(casa.nombre)}/${casa.paradas.join('.')}`, '/pecados', '/yo', `/g/${penta}`]) {
         await p.evaluate((c) => { location.hash = c }, camino)
-        await p.waitForTimeout(350)
+        await p.waitForTimeout(350 * LENTO)
         const fuera = await p.evaluate(() => {
           const malos = []
           if (document.scrollingElement.scrollWidth > innerWidth) malos.push(`página: ${document.scrollingElement.scrollWidth}`)
@@ -693,7 +695,7 @@ async function corre(nombre, prueba) {
     if (pase) await c.addInitScript(() => localStorage.setItem('radar-de-copas:18', 'si'))
     await antes?.(c)
     const p = await c.newPage()
-    p.setDefaultTimeout(8000)
+    p.setDefaultTimeout(8000 * LENTO)
     await p.clock.setFixedTime(ahora)
     const apunta = (t) => { if (!/Failed to load resource|openfreemap|ERR_FAILED/.test(t) && !fallos?.test(t)) errores.push(t) }
     p.on('pageerror', (e) => apunta(e.message))
@@ -715,7 +717,7 @@ async function corre(nombre, prueba) {
   await Promise.all(contextos.map((c) => c.close()))
 }
 
-await Promise.all(Array.from({ length: Number(process.env.A_LA_VEZ) || 4 }, async () => {
+await Promise.all(Array.from({ length: Number(process.env.A_LA_VEZ) || (LENTO > 1 ? 2 : 4) }, async () => {
   for (let x; (x = cola.shift());) await corre(...x)
 }))
 await navegador.close()
