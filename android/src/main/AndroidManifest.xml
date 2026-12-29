@@ -5,6 +5,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/nombre"
+        android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
         android:theme="@android:style/Theme.Translucent.NoTitleBar">
 
         <!-- La app y la web se reconocen la una a la otra: aquí y en /.well-known/assetlinks.json. Si no, sale la barra del navegador -->
@@ -36,6 +37,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${dominio}" />
             </intent-filter>
+        </activity>
+
+        <!-- «Gestionar los datos» abre los ajustes del sitio en Chrome. Sin declararla, la app se cierra al abrirse -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:excludeFromRecents="true"
+            android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://${dominio}/" />
         </activity>
 
         <!-- Le pasa a Chrome la imagen de la portada para que no haya un fogonazo al abrir -->
