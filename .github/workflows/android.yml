@@ -37,6 +37,29 @@ jobs:
           else echo "::notice::Sin firmar: faltan los secretos ANDROID_CLAVE y ANDROID_CLAVE_CONTRASENA"; fi
           export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
           ./gradlew --no-daemon --console=plain bundleRelease assembleDebug "-Pdominio=${DOMINIO:-radar-de-copas.example}" "-Pnumero=$GITHUB_RUN_NUMBER"
+      - name: Mirar que esté bien y abrirla en un móvil simulado
+        timeout-minutes: 12
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1):$PATH"
+          APK=$(ls build/outputs/apk/debug/*.apk)
+          aapt2 dump badging "$APK" | tee ficha.txt
+          grep -q "targetSdkVersion:'36'" ficha.txt
+          # Ni un permiso, salvo el que se pone Android a sí mismo
+          ! grep "^uses-permission" ficha.txt | grep -v DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+
+          sudo chmod 666 /dev/kvm
+          IMAGEN='system-images;android-35;google_apis;x86_64'
+          (yes || true) | sdkmanager --install emulator "$IMAGEN" > /dev/null
+          echo no | avdmanager create avd -n movil -k "$IMAGEN" -d pixel_6
+          emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulador.txt 2>&1 &
+          adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
+          adb install "$APK"
+          adb logcat -c
+          adb shell am start -W -n app.radardecopas/com.google.androidbrowserhelper.trusted.LauncherActivity
+          sleep 15
+          adb shell dumpsys activity activities | grep -m3 -E "topResumedActivity|app.radardecopas"
+          ! adb logcat -d | grep -A15 "FATAL EXCEPTION"
+          adb shell pidof app.radardecopas
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: radar-de-copas

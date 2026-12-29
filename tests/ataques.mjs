@@ -307,6 +307,9 @@ const ataques = {
 
   async 'bombardear la API'() {
     const [malo, otro] = [navegador(), navegador()]
+    // Cuenta por minutos de reloj: a caballo entre dos pasarían los de ambos
+    const queda = 60_000 - Date.now() % 60_000
+    if (queda < 10_000) await new Promise((si) => setTimeout(si, queda))
     let r = []
     for (let i = 0; i < 6; i++) r = r.concat(await Promise.all(Array.from({ length: 50 }, () => malo.pide('GET', '/api/gente/28'))))
     const pasan = r.filter((x) => x.estado === 200).length
