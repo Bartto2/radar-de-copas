@@ -5,16 +5,15 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
+    "api": "npm run build && wrangler d1 migrations apply BD --local && wrangler dev",
     "test": "vitest run",
     "test:web": "node tests/web.mjs",
-    "test:bd": "bash tests/bd.sh",
+    "test:ataques": "node tests/ataques.mjs",
     "test:datos": "python3 tests/datos.py"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^6.0.1",
     "@fontsource/tilt-neon": "^6.0.1",
-    "@supabase/supabase-js": "^2.121.0",
     "maplibre-gl": "^6.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -27,6 +26,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

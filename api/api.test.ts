@@ -1,0 +1,122 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { RUTAS } from './adaptadores/http.ts'
+import { NoVale } from './dominio/errores.ts'
+import { permite } from './dominio/permisos.ts'
+import { buzon, leeAlias, leeCambio, leeCambios, leeCodigo, leeCorreo, leeLocal, leeToken, leeUuid, objeto } from './dominio/reglas.ts'
+import { resume } from './dominio/resumen.ts'
+import type { Aporte } from './dominio/tipos.ts'
+import { redDe } from './worker.ts'
+
+const L = '28ae19f4bda1'
+const U = 'aaaaaaaa-1111-4111-8111-111111111111'
+const aporte: Aporte = { local_id: L, precios: { copa: 9.999, entrada: 0 }, musica: ['techno', 'house', 'techno'], ofrece: [], horario: 'Fr,Sa 24:30-30:00' }
+
+describe('la arquitectura', () => {
+  // Las dependencias van siempre hacia dentro: el dominio no conoce a nadie, y los casos de uso solo a los puertos
+  const puede: Record<string, RegExp> = {
+    dominio: /^\.\//,
+    casos: /^(\.\/|\.\.\/(dominio\/|puertos\.ts))/,
+    adaptadores: /^(\.\/|\.\.\/(dominio\/|casos\/|puertos\.ts))/,
+  }
+  it.each(Object.keys(puede))('%s solo importa lo que puede', (capa) => {
+    const carpeta = new URL(`./${capa}/`, import.meta.url)
+    for (const f of readdirSync(carpeta)) {
+      const texto = readFileSync(new URL(f, carpeta), 'utf8')
+      for (const [, de] of texto.matchAll(/from '([^']+)'/g)) expect(de, `${capa}/${f}`).toMatch(puede[capa])
+      if (capa !== 'adaptadores') expect(texto, `${capa}/${f} no sabe de HTTP ni de bases de datos`).not.toMatch(/\bfetch\(|\bRequest\b|\bResponse\b|SELECT|INSERT/)
+    }
+  })
+  it('ninguna orden de la base de datos lleva nada pegado', () => {
+    const d1 = readFileSync(new URL('./adaptadores/d1.ts', import.meta.url), 'utf8')
+    const pegado = [...d1.matchAll(/`[^`]*\$\{([^}]+)\}[^`]*`/g)].map((m) => m[1])
+    expect(pegado).toEqual(['provincia', 'tabla']) // el primero no es una orden, es un valor; el otro sale de una lista escrita ahí
+  })
+})
+
+describe('los permisos', () => {
+  it('cada cual entra donde puede', () => {
+    expect([null, 'usuario', 'admin'].map((rol) => ['publico', 'usuario', 'admin'].map((a) => permite(a as 'admin', rol as 'admin'))))
+      .toEqual([[true, false, false], [true, true, false], [true, true, true]])
+  })
+  it('todas las rutas dicen de quién son, y sin cuenta solo se lee o se entra', () => {
+    const publicas = [...RUTAS].flatMap(([camino, m]) => Object.entries(m).filter(([, r]) => r.acceso === 'publico').map(([metodo]) => `${metodo} ${camino}`))
+    expect(publicas.filter((r) => !/^GET \/api\/gente\/\d\d$/.test(r)).sort()).toEqual([
+      'GET /api/entrar/apple', 'GET /api/entrar/apple/vuelta', 'GET /api/entrar/google', 'GET /api/entrar/google/vuelta', 'GET /api/sesion',
+      'POST /api/entrar/codigo', 'POST /api/entrar/correo',
+    ])
+  })
+})
+
+describe('lo que llega de fuera', () => {
+  it('acepta lo que manda la app', () => {
+    expect(leeCambio({ que: 'favorito', id: L, si: true })).toEqual({ que: 'favorito', id: L, si: true })
+    expect(leeCambio({ que: 'aporte', aporte })).toEqual({ que: 'aporte', aporte: { ...aporte, precios: { copa: 10, entrada: 0 }, musica: ['techno', 'house'] } })
+    expect(leeCambio({ que: 'ruta', ruta: { id: U, nombre: '  Cumple 🏳️‍🌈 ', paradas: [L, L] } })).toEqual({ que: 'ruta', ruta: { id: U, nombre: 'Cumple 🏳️‍🌈', paradas: [L] } })
+    expect(leeCambio({ que: 'borra-ruta', id: U })).toEqual({ que: 'borra-ruta', id: U })
+    expect(leeCambio({ que: 'borra-aporte', id: L })).toEqual({ que: 'borra-aporte', id: L })
+    expect(leeCorreo('  Ana.Pi+x@Ejemplo.ES ')).toBe('ana.pi+x@ejemplo.es')
+  })
+
+  const ruta = { id: U, nombre: 'x', paradas: [] }
+  const malos: [string, unknown][] = [
+    ['nada', null], ['una lista', []], ['un texto', 'favorito'], ['sin decir qué', {}], ['algo inventado', { que: 'hazme-admin' }],
+    ['un campo de más', { que: 'favorito', id: L, si: true, usuario: U }], ['un campo de menos', { que: 'favorito', id: L }],
+    ['un sí que no lo es', { que: 'favorito', id: L, si: 'true' }], ['un local que no lo es', { que: 'favorito', id: "28' OR 1=1", si: true }],
+    ['un local en mayúsculas', { que: 'favorito', id: L.toUpperCase(), si: true }], ['una provincia que no existe', { que: 'favorito', id: '99ae19f4bda1', si: true }],
+    ['un local con salto de línea', { que: 'favorito', id: `${L}\n`, si: true }], ['un local en una lista', { que: 'favorito', id: [L], si: true }],
+    ['una ruta sin nombre', { que: 'ruta', ruta: { ...ruta, nombre: ' \u200b ' } }], ['un nombre de 61', { que: 'ruta', ruta: { ...ruta, nombre: 'a'.repeat(61) } }],
+    ['una ruta con otro id', { que: 'ruta', ruta: { ...ruta, id: '1' } }], ['21 paradas', { que: 'ruta', ruta: { ...ruta, paradas: Array(21).fill(L) } }],
+    ['una parada que no es', { que: 'ruta', ruta: { ...ruta, paradas: [null] } }], ['la ruta con dueño', { que: 'ruta', ruta: { ...ruta, usuario: U } }],
+    ...[{ copa: -1 }, { copa: 2001 }, { copa: '9' }, { copa: null }, { copa: NaN }, { beso: 1 }, [1], null, JSON.parse('{"__proto__": 1}'), { constructor: 1 }]
+      .map((precios): [string, unknown] => [`precios ${JSON.stringify(precios)}`, { que: 'aporte', aporte: { ...aporte, precios } }]),
+    ['música inventada', { que: 'aporte', aporte: { ...aporte, musica: ['gregoriano'] } }], ['algo que nadie ofrece', { que: 'aporte', aporte: { ...aporte, ofrece: ['__proto__'] } }],
+    ['un horario raro', { que: 'aporte', aporte: { ...aporte, horario: 'cuando quiera' } }], ['un horario con cola', { que: 'aporte', aporte: { ...aporte, horario: 'Fr 23:00-06:00; DROP TABLE aportes' } }],
+  ]
+  it.each(malos)('no se traga %s', (_, x) => { expect(() => leeCambio(x)).toThrow(NoVale) })
+
+  it('ni lotes vacíos o enormes, ni códigos, tokens o correos que no lo son', () => {
+    for (const x of [null, [], {}, Array(41).fill({ que: 'favorito', id: L, si: true })]) expect(() => leeCambios(x)).toThrow(NoVale)
+    for (const x of ['1234567', '123456789', '1234567a', 12345678, '１２３４５６７８']) expect(() => leeCodigo(x)).toThrow(NoVale)
+    for (const x of [undefined, '', 'a'.repeat(42), `${'a'.repeat(42)};`]) expect(() => leeToken(x)).toThrow(NoVale)
+    for (const x of ['ana', 'ana@', '@x.es', 'a b@x.es', 'ana@x', 'ana@x.es\nbcc: otro@x.es', 'ana@x.es,otro@x.es', '"a"@x.es', `${'a'.repeat(65)}@x.es`, ['a@x.es'], 'ана@x.es']) {
+      expect(() => leeCorreo(x), JSON.stringify(x)).toThrow(NoVale)
+    }
+    expect(() => leeUuid(U.toUpperCase())).toThrow(NoVale)
+    expect(() => leeLocal(undefined)).toThrow(NoVale)
+    expect(() => objeto({ a: 1 }, 'a', 'b')).toThrow(NoVale)
+    expect(() => objeto(Object.create({ a: 1, b: 2 }), 'a', 'b')).toThrow(NoVale)
+  })
+
+  it('a los nombres les quita lo que no se ve', () => {
+    expect(leeAlias('Ana\u202e\u0000 Pi\u200b')).toBe('Ana Pi')
+    expect(leeAlias('<b>Ana</b>')).toBe('<b>Ana</b>') // la app lo enseña tal cual, como texto
+    expect(() => leeAlias('\u0000\u202e')).toThrow(NoVale)
+    expect(leeAlias('🍸'.repeat(30))).toBe('🍸'.repeat(30))
+  })
+
+  it('sabe qué correos llegan al mismo buzón', () => {
+    expect(['a.n.a+1@gmail.com', 'ana@googlemail.com', 'ana@gmail.com'].map(buzon)).toEqual(Array(3).fill('ana@gmail.com'))
+    expect(buzon('a.na+1@ejemplo.es')).toBe('a.na@ejemplo.es')
+  })
+
+  it('una casa entera de IPv6 cuenta como una red', () => {
+    expect(redDe('83.44.1.2')).toBe('83.44.1.2')
+    expect(redDe('2a0c:5a80:1:2:3:4:5:6')).toBe('2a0c:5a80:1:2')
+    expect(redDe('2a0c:5a80:1:2::9')).toBe('2a0c:5a80:1:2')
+    expect(redDe('2a0c:5a80::9')).toBe('2a0c:5a80:0:0')
+  })
+})
+
+describe('el resumen de lo que cuenta la gente', () => {
+  const de = (x: Partial<Aporte>): Aporte => ({ local_id: L, precios: {}, musica: [], ofrece: [], horario: null, ...x })
+  it('da la mediana, lo que repite la mitad y cuántos son, y nada más', () => {
+    expect(resume(L, [
+      de({ precios: { copa: 10, entrada: 0 }, musica: ['techno'], horario: 'Fr,Sa 24:30-30:00' }),
+      de({ precios: { copa: 12.5 }, musica: ['techno', 'rock'] }),
+      de({ precios: { copa: 900 }, musica: ['techno'] }),
+      de({}),
+    ])).toEqual({ local_id: L, precios: { copa: { p: 12.5, n: 3 }, entrada: { p: 0, n: 1 } }, musica: ['techno'], ofrece: [], horario: 'Fr,Sa 24:30-30:00', n: 4 })
+    expect(resume(L, [de({ precios: { copa: 9 } }), de({ precios: { copa: 10.5 } })]).precios.copa).toEqual({ p: 9.75, n: 2 })
+  })
+})

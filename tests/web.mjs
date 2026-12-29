@@ -1,25 +1,17 @@
 // Prueba la app en un navegador de verdad, con tamaño de móvil y el dedo. Uso: npm run test:web [parte del nombre]
-// Hace dos versiones en una carpeta temporal: una sin cuentas y otra contra un Supabase simulado.
-import { mkdtempSync, rmSync } from 'node:fs'
+// La sirve como en Cloudflare: con sus cabeceras, la API y su base de datos. Solo el Google y el buzón son de mentira.
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { build, preview } from 'vite'
-import { NUBE, nubeSimulada } from './nube.mjs'
+import { arranca } from './servidor.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
 const carpeta = mkdtempSync(join(tmpdir(), 'radar-'))
 const AHORA = new Date('2027-01-02T00:30:00Z') // sábado, 01:30 en Madrid: media ciudad abierta
 const MOVIL = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
-
-async function sirve(nombre, puerto, entorno) {
-  for (const k of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_KEY', 'VITE_ACCESOS', 'VITE_TESELAS']) process.env[k] = entorno[k] ?? ''
-  const outDir = join(carpeta, nombre)
-  await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } })
-  const s = await preview({ logLevel: 'error', build: { outDir }, preview: { port: puerto, strictPort: false, host: '127.0.0.1' } })
-  return { s, url: s.resolvedUrls.local[0] }
-}
 
 const pruebas = {
   async 'el portero pregunta la edad una vez'({ abre }) {
@@ -467,36 +459,42 @@ const pruebas = {
 
   // ---------------------------------------------------------------- Con cuentas
 
+  async 'sin API no hay cuentas, pero todo lo demás va'({ abre }) {
+    const p = await abre('#/yo', { url: sola })
+    await p.getByRole('heading', { name: 'Modo discreto' }).waitFor()
+    await p.getByText('Cuando se abran las cuentas').waitFor()
+    assert.equal(await p.getByRole('link', { name: /Entrar con/ }).count(), 0)
+    await busca(p, 'penta', /El Penta/)
+  },
+
   async 'cuentas: entra con Google y sube lo que tenía'({ abre }) {
-    const nube = nubeSimulada()
-    const p = await abre('', { nube })
+    const p = await abre()
     const penta = await idDe(p, 'El Penta')
     await busca(p, 'penta', /El Penta/)
     await p.getByRole('button', { name: 'Guardar en tus pecados' }).click()
-    await p.getByRole('button', { name: 'Yo', exact: true }).click()
-    await p.getByRole('button', { name: 'Entrar con Google' }).click()
-    await p.waitForFunction(() => !location.search.includes('code') && document.querySelector('.cabecera h2'))
-    await p.getByRole('button', { name: 'Yo', exact: true }).click()
+    await entra(p)
     await p.getByText('Todo guardado en tu cuenta.').waitFor()
-    assert.equal(nube.proveedor, 'google')
-    await p.getByText('ana@ejemplo.es').waitFor()
-    assert.deepEqual(nube.tablas.favoritos.map((f) => f.local_id).sort(), ['0123456789ab', penta].sort())
-    assert.equal(await p.locator('.carnet dl div', { hasText: 'Pecados' }).locator('dd').innerText(), '2', 'junta lo del móvil y lo de la cuenta')
+    assert.deepEqual(await suyos(p), [penta])
+    assert.equal(await pecados(p), '1')
     assert.equal(await p.getByText('Moderar chivatazos').count(), 0)
 
+    // El token no está al alcance del código de la página
+    const [galleta] = (await p.context().cookies()).filter((c) => c.name === '__Host-sesion')
+    assert(galleta.httpOnly && galleta.secure && galleta.sameSite === 'Strict')
+    assert(!(await p.evaluate(() => document.cookie + JSON.stringify(localStorage))).includes(galleta.value))
+
     // Sin cobertura se guarda en el móvil y sube al volver
-    nube.caida = true
+    await corta(p)
     await p.getByRole('button', { name: 'Rutas', exact: true }).click()
     await p.getByRole('button', { name: 'Montar una ruta' }).click()
     await p.getByRole('textbox', { name: /gesta/ }).fill('Sin cobertura')
     await p.getByRole('button', { name: 'Crear la ruta' }).click()
     await p.getByRole('button', { name: 'Yo', exact: true }).click()
     await p.getByText('1 cambio espera cobertura para subir.').waitFor()
-    assert.equal(nube.tablas.rutas.length, 0)
-    nube.caida = false
+    await vuelve(p)
     await p.evaluate(() => dispatchEvent(new Event('online')))
     await p.getByText('Todo guardado en tu cuenta.').waitFor()
-    assert.equal(nube.tablas.rutas[0].nombre, 'Sin cobertura')
+    assert.equal((await sesion(p)).yo.datos.rutas[0].nombre, 'Sin cobertura')
 
     await p.getByRole('button', { name: 'Cambiar nombre' }).click()
     await p.getByRole('textbox', { name: 'Nombre de guerra' }).fill('La Ana')
@@ -504,63 +502,103 @@ const pruebas = {
     await p.getByRole('heading', { name: 'La Ana' }).waitFor()
 
     // Al salir no queda nada suyo en el móvil
-    await p.getByRole('button', { name: 'Salir' }).click()
-    await p.getByRole('button', { name: 'Entrar con Google' }).waitFor()
-    assert.equal(await p.locator('.carnet dl div', { hasText: 'Pecados' }).locator('dd').innerText(), '0')
+    await p.getByRole('button', { name: 'Salir', exact: true }).click()
+    await p.getByRole('link', { name: 'Entrar con Google' }).waitFor()
+    assert.equal(await pecados(p), '0')
     assert(!(await p.evaluate(() => localStorage.getItem('radar-de-copas:v1'))).includes(penta))
+    assert.equal((await sesion(p)).yo, null)
   },
 
-  async 'cuentas: la sesión y los datos siguen al volver a abrir'({ abre }) {
-    const nube = nubeSimulada()
-    const p = await abre('#/yo', { nube })
-    await p.getByRole('button', { name: 'Entrar con Google' }).click()
-    await p.waitForFunction(() => !location.search.includes('code') && document.querySelector('.cabecera h2'))
-    await p.getByRole('button', { name: 'Pecados' }).click()
-    await p.getByText('1 y subiendo').waitFor()
-    nube.tablas.favoritos.push({ usuario: nube.yo.id, local_id: await idDe(p, 'El Penta') }) // desde otro móvil
-    await p.reload()
-    await p.getByText('2 y subiendo').waitFor()
-    await p.locator('.tarjeta', { hasText: 'El Penta' }).waitFor()
+  async 'cuentas: lo de un móvil sale en el otro, y desde uno se cierran todos'({ abre }) {
+    const uno = await abre('#/yo', { quien: 'berta' })
+    const otro = await abre('#/yo', { quien: 'berta' })
+    await entra(uno)
+    await entra(otro)
+    await busca(uno, 'penta', /El Penta/)
+    await uno.getByRole('button', { name: 'Guardar en tus pecados' }).click()
+    await otro.goto(otro.url().replace(/#.*/, '#/pecados'))
+    await otro.reload()
+    await otro.getByText('1 y subiendo').waitFor()
+    await otro.locator('.tarjeta', { hasText: 'El Penta' }).waitFor()
+
+    await uno.getByRole('button', { name: 'Yo', exact: true }).click()
+    await uno.getByRole('button', { name: 'Salir de todos mis móviles' }).click()
+    await uno.getByRole('link', { name: 'Entrar con Google' }).waitFor()
+    await otro.reload()
+    await otro.getByText('Hoja en blanco').waitFor() // ya no enseña lo que era de la cuenta
   },
 
-  async 'cuentas: con el correo manda un enlace'({ abre }) {
-    const nube = nubeSimulada()
-    const p = await abre('#/yo', { nube })
+  async 'cuentas: si la sesión caduca con algo sin subir, espera a que vuelva a entrar'({ abre }) {
+    const p = await abre('#/yo', { quien: 'carla' })
+    await entra(p)
+    await corta(p)
+    await busca(p, 'penta', /El Penta/)
+    await p.getByRole('button', { name: 'Guardar en tus pecados' }).click()
+    await p.context().clearCookies()
+    await vuelve(p)
+    await p.getByRole('button', { name: 'Yo', exact: true }).click()
+    await p.getByText('Tu sesión ha caducado').waitFor()
+    assert.equal(await pecados(p), '1')
+    await entra(p)
+    await p.getByText('Todo guardado en tu cuenta.').waitFor()
+    assert.equal((await suyos(p)).length, 1)
+  },
+
+  async 'cuentas: con el correo manda un código'({ abre }) {
+    const p = await abre('#/yo')
+    const correo = 'dora@ejemplo.es'
     await p.getByRole('button', { name: 'Entrar con mi correo' }).click()
-    await p.getByRole('textbox', { name: 'Tu correo' }).fill('ana@ejemplo.es')
-    nube.caida = true
-    await p.getByRole('button', { name: 'Mándame el enlace' }).click()
+    await p.getByRole('textbox', { name: 'Tu correo' }).fill(correo)
+    await corta(p)
+    await p.getByRole('button', { name: 'Mándame el código' }).click()
     await p.getByRole('alert').getByText('El portero no contesta').waitFor()
-    nube.caida = false
-    await p.getByRole('button', { name: 'Mándame el enlace' }).click()
-    await p.getByText('Te hemos mandado un enlace a ana@ejemplo.es').waitFor()
-    assert.equal(nube.correos[0].email, 'ana@ejemplo.es')
+    await vuelve(p)
+    await p.getByRole('button', { name: 'Mándame el código' }).click()
+    await p.getByText(`Te hemos mandado un código de ocho cifras a ${correo}`).waitFor()
+    await p.reload() // el móvil ha cerrado la app mientras miraba el correo
+    const codigo = p.getByRole('textbox', { name: 'El código' })
+    await codigo.fill('00000000')
+    await p.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await p.getByRole('alert').getByText('Ese código no es').waitFor()
+    await codigo.fill(api.falso.correos.find((c) => c.to[0] === correo).subject.replace(/^(\d{4})(\d{4}).*/, '$1 $2'))
+    await p.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await p.getByText('Todo guardado en tu cuenta.').waitFor()
+  },
+
+  async 'cuentas: si no se puede entrar, lo dice'({ abre }) {
+    const p = await abre('#/yo/no')
+    await p.getByRole('alert').getByText('No hemos podido comprobar quién eres').waitFor()
+    await p.getByRole('link', { name: 'Entrar con Apple' }).waitFor()
   },
 
   async 'cuentas: lo que dice la gente sale en la ficha y un admin lo modera'({ abre }) {
-    const nube = nubeSimulada({ rol: 'admin' })
-    const p = await abre('', { nube })
-    const id = await idDe(p, 'Malaba Club')
-    nube.resumen = [{ local_id: id, precios: { copa: { p: 11, n: 4 } }, musica: ['techno'], ofrece: [], horario: null, n: 4 }]
-    nube.tablas.aportes.push({ usuario: 'otra', local_id: id, precios: { copa: 900 }, musica: [], ofrece: [], horario: null, cambiado: '2027-01-01T20:00:00Z', perfiles: { alias: 'Gamberro' } })
+    const p = await abre('', { quien: 'jefa' })
+    await busca(p, 'gruta77', /Gruta77/)
+    await p.locator('.cuenta', { hasText: '11 €' }).getByText('lo dicen 3 personas').waitFor()
+    await entra(p)
+    await api.sql("UPDATE usuarios SET rol = 'admin' WHERE id = (SELECT usuario FROM identidades WHERE sujeto = 'jefa')")
     await p.reload()
-    await busca(p, 'malaba club', /Malaba Club/)
-    await p.locator('.cuenta', { hasText: '11 €' }).getByText('lo dicen 4 personas').waitFor()
-    await p.getByRole('button', { name: 'Yo', exact: true }).click()
-    await p.getByRole('button', { name: 'Entrar con Google' }).click()
-    await p.waitForFunction(() => !location.search.includes('code') && document.querySelector('.cabecera h2'))
-    await p.getByRole('button', { name: 'Yo', exact: true }).click()
     await p.getByText('Moderar chivatazos').waitFor()
     await p.getByText('Copa 900 € — Gamberro').waitFor()
-    await p.getByRole('button', { name: 'Retirar este chivatazo' }).click()
+    await p.locator('.moderar', { hasText: 'Gamberro' }).getByRole('button', { name: 'Retirar este chivatazo' }).click()
     await p.getByText('Chivatazo retirado.').waitFor()
-    assert.equal(nube.tablas.aportes.length, 0)
+    assert.equal((await api.sql('SELECT * FROM aportes WHERE usuario = (SELECT id FROM usuarios WHERE alias = \'Gamberro\')')).length, 0)
+
     await p.getByRole('button', { name: 'Borrar mi cuenta y todo lo mío' }).click()
-    assert.equal(nube.borrada, undefined, 'primero pregunta')
+    assert((await sesion(p)).yo, 'primero pregunta')
     await p.getByRole('button', { name: /¿Seguro\?/ }).click()
     await p.getByText('Cuenta borrada').waitFor()
-    assert(nube.borrada)
-    await p.getByRole('button', { name: 'Entrar con Google' }).waitFor()
+    await p.getByRole('link', { name: 'Entrar con Google' }).waitFor()
+    assert.equal((await api.sql("SELECT * FROM identidades WHERE sujeto = 'jefa'")).length, 0)
+  },
+
+  async 'la página de privacidad explica cómo borrar la cuenta'({ abre }) {
+    const p = await abre('#/yo')
+    await p.getByRole('link', { name: 'Privacidad' }).click()
+    await p.getByRole('heading', { name: 'Borrar tu cuenta y tus datos' }).waitFor()
+    assert(!(await p.locator('main').innerText()).includes('%'), 'queda algo sin rellenar')
+    await p.getByRole('link', { name: 'Radar de Copas → Yo' }).click()
+    await p.getByRole('heading', { name: 'Entra y no pierdas nada' }).waitFor()
   },
 }
 
@@ -581,6 +619,18 @@ async function vaA(p, barrio) {
   await p.locator('.cabecera h2', { hasText: barrio }).waitFor()
 }
 
+/** Entra con el Google de mentira, que no pregunta nada. */
+async function entra(p) {
+  await p.getByRole('button', { name: 'Yo', exact: true }).click()
+  await p.getByRole('link', { name: 'Entrar con Google' }).click()
+  await p.getByRole('button', { name: 'Cambiar nombre' }).waitFor()
+}
+const sesion = (p) => p.evaluate(async () => (await fetch('/api/sesion')).json())
+const suyos = async (p) => (await sesion(p)).yo.datos.favoritos
+const pecados = (p) => p.locator('.carnet dl div', { hasText: 'Pecados' }).locator('dd').innerText()
+const corta = (p) => p.context().route('**/api/**', (r) => r.abort())
+const vuelve = (p) => p.context().unroute('**/api/**')
+
 async function desliza(p, x, de, a) {
   const cdp = await p.context().newCDPSession(p)
   const toca = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x, y }] })
@@ -597,7 +647,7 @@ async function desliza(p, x, de, a) {
 async function cuentaColores(p, colores, clip) {
   const foto = (await p.screenshot({ clip })).toString('base64')
   return p.evaluate(async ([foto, colores]) => {
-    const mapa = await createImageBitmap(await (await fetch(`data:image/png;base64,${foto}`)).blob())
+    const mapa = await createImageBitmap(new Blob([Uint8Array.from(atob(foto), (x) => x.charCodeAt(0))]))
     const c = new OffscreenCanvas(mapa.width, mapa.height).getContext('2d')
     c.drawImage(mapa, 0, 0)
     const d = c.getImageData(0, 0, mapa.width, mapa.height).data
@@ -613,20 +663,31 @@ async function cuentaColores(p, colores, clip) {
 
 const quiero = process.argv[2]
 const cola = Object.entries(pruebas).filter(([n]) => !quiero || n.includes(quiero))
-const local = await sirve('local', 5301, {})
-const conNube = await sirve('nube', 5302, { VITE_SUPABASE_URL: NUBE, VITE_SUPABASE_KEY: 'clave-publica', VITE_ACCESOS: 'google,apple,email' })
+const outDir = join(carpeta, 'web')
+await build({ logLevel: 'error', build: { outDir, emptyOutDir: true } })
+const estatica = await preview({ appType: 'mpa', logLevel: 'error', build: { outDir }, preview: { port: 5301, host: '127.0.0.1' } })
+const sola = estatica.resolvedUrls.local[0]
+const api = await arranca({ puerto: 5302, web: outDir })
+// Lo que ya había contado la gente
+const gruta = JSON.parse(readFileSync(join(outDir, 'datos/28.json'))).locales.find((l) => l[1] === 'Gruta77')[0]
+for (const [i, [alias, copa]] of [['Uno', 10], ['Otro', 11], ['Gamberro', 900]].entries()) {
+  await api.sql(`INSERT INTO usuarios (id, alias, creado) VALUES ('aaaaaaaa-0000-4000-8000-00000000000${i}', '${alias}', 0)`)
+  await api.sql(`INSERT INTO aportes VALUES ('aaaaaaaa-0000-4000-8000-00000000000${i}', '${gruta}', '{"copa":${copa}}', '[]', '[]', NULL, ${Date.now()})`)
+}
 const navegador = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 let mal = 0
 
+let gente = 0
 async function corre(nombre, prueba) {
   const contextos = []
   const errores = []
-  const abre = async (camino = '', { pase = true, pantalla, permisos = ['clipboard-read', 'clipboard-write'], sitio, nube, antes, espera = true, ahora = AHORA, fallos, serviceWorkers = 'block' } = {}) => {
-    const { url } = nube ? conNube : local
-    const c = await navegador.newContext({ ...MOVIL, ...(pantalla && { viewport: pantalla }), locale: 'es-ES', timezoneId: 'Europe/Madrid', geolocation: sitio, serviceWorkers })
+  const abre = async (camino = '', { pase = true, pantalla, permisos = ['clipboard-read', 'clipboard-write'], sitio, url = `${api.url}/`, quien, antes, espera = true, ahora = AHORA, fallos, serviceWorkers = 'block' } = {}) => {
+    const c = await navegador.newContext({ ...MOVIL, ...(pantalla && { viewport: pantalla }), locale: 'es-ES', timezoneId: 'Europe/Madrid', geolocation: sitio, serviceWorkers,
+      // Cada uno desde su casa y, si entra con Google, con su cuenta
+      extraHTTPHeaders: { 'x-ip': `10.0.0.${++gente}`, 'x-quien': quien ?? `quien-${gente}` } })
     contextos.push(c)
     await c.grantPermissions(permisos, { origin: new URL(url).origin })
-    await c.route((u) => u.hostname !== '127.0.0.1', (r) => (nube && r.request().url().startsWith(NUBE) ? nube.contesta(r) : r.abort()))
+    await c.route((u) => u.hostname !== '127.0.0.1', (r) => r.abort())
     if (pase) await c.addInitScript(() => localStorage.setItem('radar-de-copas:18', 'si'))
     await antes?.(c)
     const p = await c.newPage()
@@ -656,7 +717,8 @@ await Promise.all(Array.from({ length: Number(process.env.A_LA_VEZ) || 4 }, asyn
   for (let x; (x = cola.shift());) await corre(...x)
 }))
 await navegador.close()
-await Promise.all([local, conNube].map(({ s }) => new Promise((si) => { s.httpServer.closeAllConnections?.(); s.httpServer.close(si) })))
+await api.para()
+await new Promise((si) => { estatica.httpServer.closeAllConnections?.(); estatica.httpServer.close(si) })
 rmSync(carpeta, { recursive: true })
 console.log(mal ? `${mal} mal` : 'Todo en orden')
 process.exit(mal ? 1 : 0)

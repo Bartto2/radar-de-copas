@@ -1,39 +1,46 @@
-import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { LOTE } from '../../api/dominio/tipos.ts'
+import type { Cambio, MisDatos, Proveedor, Yo } from '../../api/dominio/tipos.ts'
 import { aplica, comoCambios, NADA } from './misdatos'
-import type { Cambio, MisDatos } from './misdatos'
-import { alCambiarSesion, bajaMisDatos, bajaPerfil, Fallo, hayNube, sal, sube } from './nube'
-import type { Perfil } from './nube'
+import { bajaSesion, borraCuenta, Fallo, sal, sube } from './nube'
 
 const CAJON = 'radar-de-copas:v1'
 
-/** Lo que se guarda en el móvil. `cola` son los cambios que aún no han llegado a la nube. */
+/** Su cuenta. El rol solo decide qué se le enseña; lo que puede hacer lo decide la API. */
+export type Cuenta = Omit<Yo, 'datos'>
+
+/** Lo que se guarda en el móvil. `cola` son los cambios que aún no han llegado a su cuenta. */
 interface Cajon {
-  usuario: string | null
+  yo: Cuenta | null
   datos: MisDatos
   cola: Cambio[]
 }
+const VACIO: Cajon = { yo: null, datos: NADA, cola: [] }
 
 function abre(): Cajon {
   try {
     const c = JSON.parse(localStorage.getItem(CAJON) ?? '') as Cajon
-    return { usuario: c.usuario ?? null, datos: { ...NADA, ...c.datos }, cola: c.cola ?? [] }
+    return { yo: c.yo ?? null, datos: { ...NADA, ...c.datos }, cola: c.cola ?? [] }
   } catch {
-    return { usuario: null, datos: NADA, cola: [] }
+    return VACIO
   }
 }
 
 export interface Usuario {
   datos: MisDatos
   cambia: (c: Cambio) => void
-  perfil: Perfil | null
-  correo: string | null
+  /** Nulo si no ha entrado. Si aun así queda algo pendiente, es que su sesión ha caducado. */
+  yo: Cuenta | null
+  /** Con qué se puede entrar. Sin definir mientras no se sabe. */
+  accesos?: Proveedor[]
   /** Cambios que esperan cobertura para subir. */
   pendientes: number
-  /** Vuelve a leer el perfil, por ejemplo tras cambiar el alias. */
-  relee: () => void
-  /** Sube lo que falte y cierra la sesión. */
-  cierra: () => Promise<void>
+  /** Pregunta a la API quién es y qué tiene, y sube lo que falte. */
+  mira: () => Promise<void>
+  /** Sube lo que falte y cierra la sesión, aquí o en todos sus móviles. */
+  cierra: (todos: boolean) => Promise<void>
+  /** Borra la cuenta con todo lo suyo. */
+  borra: () => Promise<void>
 }
 
 export function useUsuario(): Usuario {
@@ -41,12 +48,14 @@ export function useUsuario(): Usuario {
   cajon.current ??= abre()
   const [datos, setDatos] = useState(cajon.current.datos)
   const [pendientes, setPendientes] = useState(cajon.current.cola.length)
-  const [sesion, setSesion] = useState<Session | null>(null)
-  const [perfil, setPerfil] = useState<Perfil | null>(null)
+  const [yo, setYo] = useState(cajon.current.yo)
+  const [accesos, setAccesos] = useState<Proveedor[]>()
   const subiendo = useRef(false)
+  const veces = useRef(0)
 
   const guarda = useCallback((c: Cajon) => {
     cajon.current = c
+    veces.current++
     try {
       localStorage.setItem(CAJON, JSON.stringify(c))
     } catch { /* Sin sitio o en modo privado: se queda en memoria */ }
@@ -54,69 +63,71 @@ export function useUsuario(): Usuario {
     setPendientes(c.cola.length)
   }, [])
 
-  /** Manda la cola en orden. Si falla, se reintenta al volver la cobertura o con el siguiente cambio. */
+  /** Manda la cola en orden y por lotes. Si falla, se reintenta al volver la cobertura o con el siguiente cambio. */
   const vacia = useCallback(async () => {
     if (subiendo.current) return
     subiendo.current = true
     try {
-      for (let c = cajon.current; c.usuario && c.cola.length; c = cajon.current) {
-        await sube(c.cola[0], c.usuario).catch((e) => { if (!(e instanceof Fallo && e.rechazado)) throw e })
-        if (cajon.current.usuario !== c.usuario) break
-        guarda({ ...cajon.current, cola: cajon.current.cola.slice(1) })
+      for (let cuantos = LOTE; cajon.current.yo && cajon.current.cola.length;) {
+        const { yo, cola } = cajon.current
+        const lote = cola.slice(0, cuantos)
+        try {
+          await sube(yo.id, lote)
+        } catch (e) {
+          if (!(e instanceof Fallo && e.estado === 400)) throw e
+          // Hay uno que no vale: de uno en uno se descarta solo ese
+          if (lote.length > 1) { cuantos = 1; continue }
+        }
+        if (cajon.current.yo?.id !== yo.id) break
+        guarda({ ...cajon.current, cola: cajon.current.cola.slice(lote.length) })
       }
     } finally {
       subiendo.current = false
     }
   }, [guarda])
 
-  const cambia = useCallback((cambio: Cambio) => {
-    const c = cajon.current
-    guarda({ ...c, datos: aplica(c.datos, cambio), cola: c.usuario ? [...c.cola, cambio] : c.cola })
-    if (c.usuario) vacia().catch(() => {})
+  const mira = useCallback(async () => {
+    for (;;) {
+      const antes = veces.current
+      const s = await bajaSesion()
+      if (veces.current !== antes) continue // ha tocado algo mientras tanto: lo que ha llegado ya es viejo
+      setAccesos(s.accesos)
+      const c = cajon.current
+      if (!s.yo) {
+        setYo(null)
+        // Al salir, lo de la cuenta no se queda en el móvil. Pero si falta algo por subir, espera a que vuelva a entrar
+        if (c.yo && !c.cola.length) guarda(VACIO)
+        return
+      }
+      const { datos, ...cuenta } = s.yo
+      // Lo apuntado sin cuenta pasa a ser de quien entra; lo de otra cuenta, no
+      const cola = !c.yo ? comoCambios(c.datos) : c.yo.id === cuenta.id ? c.cola : []
+      guarda({ yo: cuenta, datos: cola.reduce(aplica, datos), cola })
+      setYo(cuenta)
+      return vacia()
+    }
   }, [guarda, vacia])
 
-  useEffect(() => {
-    if (!hayNube) return
-    let sigue = true
-    let suelta = () => {}
-    alCambiarSesion((s) => { if (sigue) setSesion(s) }).then((f) => { sigue ? (suelta = f) : f() }).catch(() => {})
-    return () => { sigue = false; suelta() }
-  }, [])
-
-  const id = sesion?.user.id ?? null
-  const conocida = useRef(false)
-  useEffect(() => {
+  const cambia = useCallback((cambio: Cambio) => {
     const c = cajon.current
-    if (!id) {
-      // Al salir, los datos de la cuenta no se quedan en el móvil. Al arrancar sin sesión todavía no se sabe
-      if (conocida.current && c.usuario) guarda({ usuario: null, datos: NADA, cola: [] })
-      setPerfil(null)
-      return
-    }
-    conocida.current = true
-    if (c.usuario !== id) {
-      // Lo apuntado sin cuenta pasa a ser de quien entra; lo de otra cuenta, no
-      guarda(c.usuario ? { usuario: id, datos: NADA, cola: [] } : { usuario: id, datos: c.datos, cola: comoCambios(c.datos) })
-    }
-    let sigue = true
-    const pon = async () => {
-      bajaPerfil(id).then((p) => { if (sigue) setPerfil(p) }).catch(() => {})
-      await vacia()
-      const nuevos = await bajaMisDatos(id)
-      const ahora = cajon.current
-      // Si mientras tanto ha cambiado algo, manda lo último que ha tocado el usuario
-      if (sigue && ahora.usuario === id) guarda({ ...ahora, datos: ahora.cola.reduce(aplica, nuevos) })
-    }
-    const intenta = () => { pon().catch(() => {}) }
-    intenta()
-    addEventListener('online', intenta)
-    return () => { sigue = false; removeEventListener('online', intenta) }
-  }, [id, guarda, vacia])
+    guarda({ ...c, datos: aplica(c.datos, cambio), cola: c.yo ? [...c.cola, cambio] : c.cola })
+    // 401 y 409: la sesión ya no vale, o es de otra cuenta
+    vacia().catch((e) => { if (e instanceof Fallo && [401, 409].includes(e.estado)) mira().catch(() => {}) })
+  }, [guarda, vacia, mira])
 
-  const relee = useCallback(() => { if (id) bajaPerfil(id).then(setPerfil).catch(() => {}) }, [id])
-  const cierra = useCallback(async () => {
+  useEffect(() => {
+    const intenta = () => { mira().catch(() => {}) }
+    if (cajon.current.yo) intenta()
+    addEventListener('online', intenta)
+    return () => removeEventListener('online', intenta)
+  }, [mira])
+
+  const olvida = useCallback(() => { guarda(VACIO); setYo(null) }, [guarda])
+  const cierra = useCallback(async (todos: boolean) => {
     await vacia().catch(() => {})
-    await sal()
-  }, [vacia])
-  return { datos, cambia, perfil, correo: sesion?.user.email ?? null, pendientes, relee, cierra }
+    await sal(todos)
+    olvida()
+  }, [vacia, olvida])
+  const borra = useCallback(() => borraCuenta().then(olvida), [olvida])
+  return { datos, cambia, yo, accesos, pendientes, mira, cierra, borra }
 }

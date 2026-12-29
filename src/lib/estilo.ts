@@ -12,12 +12,12 @@ const nombreCalle = ['let', 'n', ['coalesce', ['get', 'name:es'], ['get', 'name'
   ['case', ...abrevia('Calle ', 'C/ '), ...abrevia('Carrer ', 'C/ '), ...abrevia('Avenida ', 'Av. '), ...abrevia('Avinguda ', 'Av. '), n],
 ] as unknown as ExpressionSpecification
 
-/** Las calles de noche, en neón, sobre las teselas de OpenFreeMap (esquema de OpenMapTiles). */
+/** Las calles de noche, en neón, sobre las teselas de OpenFreeMap (esquema de OpenMapTiles). Si se cambia de servidor, también en public/_headers. */
 export const estilo: StyleSpecification = {
   version: 8,
   'font-faces': { Neon: absoluta(neon), Chakra: absoluta(chakra) },
   sources: {
-    base: { type: 'vector', url: import.meta.env.VITE_TESELAS || 'https://tiles.openfreemap.org/planet' },
+    base: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
   },
   layers: [
     { id: 'fondo', type: 'background', paint: { 'background-color': '#0b0714' } },

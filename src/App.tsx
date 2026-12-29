@@ -1,3 +1,4 @@
+import { LOCAL } from '../api/dominio/reglas.ts'
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Barrios } from './componentes/Barrios'
 import { Chivato } from './componentes/Chivato'
@@ -17,17 +18,18 @@ import { Portero } from './componentes/Portero'
 import { Ruleta } from './componentes/Ruleta'
 import { AlaRuta, caminoRuta, DetalleRuta, NombreRuta, Rutas } from './componentes/Rutas'
 import { Yo } from './componentes/Yo'
-import { useTodo } from './lib/carga'
+import { usePorProvincia, useTodo } from './lib/carga'
 import type { Todo } from './lib/carga'
 import { codigoDe, completa, provinciaDe, TODAS } from './lib/datos'
 import { cuantos, nombreZonas, norma, parecido, pasa, SIN_FILTROS } from './lib/filtros'
 import { CARGA, fraseBarrio, fraseEstado, PECADO, PERDON, VACIO } from './lib/frases'
 import { estado, podria } from './lib/horario'
-import { bajaGente, hayNube } from './lib/nube'
+import { bajaGente } from './lib/nube'
 import { comparte, useAhora, useCamino, useMedia } from './lib/pantalla'
 import { gasto, tienePrecio } from './lib/precio'
 import { metros } from './lib/ruta'
-import type { Local, Punto, Resumen, Ruta } from './lib/tipos'
+import { MAX_PARADAS } from './lib/tipos'
+import type { Local, Punto, Ruta } from './lib/tipos'
 import { useUsuario } from './lib/usuario'
 import { vistaInicial } from './lib/vista'
 import type { Hueco, Vista } from './lib/vista'
@@ -95,7 +97,7 @@ function Noche({ todo }: { todo: Todo }) {
   const ahora = useAhora()
   const ancho = useMedia('(min-width: 900px)')
   const mando = useRef<MandoMapa>(null)
-  const [gente, setGente] = useState<Map<string, Resumen>>()
+  const { hay: gente, pide: pideGente } = usePorProvincia(bajaGente)
   const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [busca, setBusca] = useState('')
   const [ciudad, setCiudad] = useState(MADRID)
@@ -116,14 +118,12 @@ function Noche({ todo }: { todo: Todo }) {
     return () => clearTimeout(t)
   }, [aviso])
 
-  useEffect(() => { if (hayNube) bajaGente().then(setGente, () => {}) }, [])
-
   // ---- Datos
   const { favoritos, rutas, aportes } = u.datos
   const misFavoritos = useMemo(() => new Set(favoritos), [favoritos])
   const locales = useMemo(() => {
     const mios = new Map(aportes.map((a) => [a.local_id, a]))
-    return todo.locales.map((l) => completa(l, fichas[l.id], gente?.get(l.id), mios.get(l.id)))
+    return todo.locales.map((l) => completa(l, fichas[l.id], gente[provinciaDe(l.id)]?.get(l.id), mios.get(l.id)))
   }, [todo.locales, fichas, gente, aportes])
   const porId = useMemo(() => new Map(locales.map((l) => [l.id, l])), [locales])
   const deIds = useCallback((ids: string[]) => ids.flatMap((id) => porId.get(id) ?? []), [porId])
@@ -137,7 +137,8 @@ function Noche({ todo }: { todo: Todo }) {
   const [fondo = '', idFondo = '', idsFondo = ''] = detras.current
   const ruta: Ruta | null = useMemo(() => {
     if (fondo === 'rutas' && idFondo) return rutas.find((r) => r.id === idFondo) ?? null
-    if (fondo === 'r') return { id: '', nombre: idFondo || 'Ruta sin nombre', paradas: idsFondo.split('.').filter((x) => /^[0-9a-f]{12}$/.test(x)) }
+    // La de un enlace la puede haber escrito cualquiera
+    if (fondo === 'r') return { id: '', nombre: idFondo.trim().slice(0, 60) || 'Ruta sin nombre', paradas: [...new Set(idsFondo.split('.'))].filter((x) => LOCAL.test(x)).slice(0, MAX_PARADAS) }
     return null
   }, [fondo, idFondo, idsFondo, rutas])
   const paradas = useMemo(() => (ruta ? deIds(ruta.paradas) : null), [ruta, deIds])
@@ -196,16 +197,18 @@ function Noche({ todo }: { todo: Todo }) {
     }
   }, [q, locales, lugares])
 
-  // Los locales que hacen falta para lo que se está viendo
-  const hacenFalta = useMemo(() => {
+  /** Las provincias de lo que se está viendo. Para buscar hacen falta todas. */
+  const seVen = useMemo(() => {
     const ids = lugar === 'g' ? [id] : ruta ? ruta.paradas : pestana === 'pecados' ? favoritos
       : pestana === 'rutas' ? rutas.flatMap((r) => r.paradas) : pestana === 'yo' ? aportes.map((a) => a.local_id) : []
-    const codigos = q.length > 1 ? TODAS : [
+    const codigos = [
       ...ids.map(provinciaDe), ...filtros.zonas.map(codigoDe), ...(pestana === 'barrios' ? [codigoDe(ciudad)] : []), ...(pestana === '' && !lejos ? cruzan : []),
     ]
     return [...new Set(codigos)].filter((c) => TODAS.includes(c)).join()
-  }, [lugar, id, ruta, pestana, favoritos, rutas, aportes, q, filtros.zonas, ciudad, lejos, cruzan])
+  }, [lugar, id, ruta, pestana, favoritos, rutas, aportes, filtros.zonas, ciudad, lejos, cruzan])
+  const hacenFalta = q.length > 1 ? TODAS.join() : seVen
   useEffect(() => { if (hacenFalta) pideProvincias(hacenFalta.split(',')) }, [hacenFalta, pideProvincias, todo.intento])
+  useEffect(() => { if (seVen) pideGente(seVen.split(',')) }, [seVen, pideGente, todo.intento])
   useEffect(() => { if (cerca) pidePoligonos(cerca.split(',')) }, [cerca, pidePoligonos, todo.intento])
   const faltan = hacenFalta.split(',').filter((x) => x && !(x in todo.hay))
   const llegando = (faltan.length > 0 || !espana) && <Llegando falla={faltan.some((x) => todo.fallan.includes(x))} reintenta={todo.reintenta} />
@@ -251,7 +254,7 @@ function Noche({ todo }: { todo: Todo }) {
   const antes = useRef<Altura | null>(null)
   useEffect(() => {
     antes.current = null
-    setAltura(pestana === '' ? (filtros.zonas.length || filtros.abierto ? 'media' : 'baja') : pestana === 'barrios' || pestana === 'yo' ? 'alta' : 'media')
+    setAltura(busca.trim().length > 1 ? 'alta' : pestana === '' ? (filtros.zonas.length || filtros.abierto ? 'media' : 'baja') : pestana === 'barrios' || pestana === 'yo' ? 'alta' : 'media')
   }, [pestana])
   const abierto = elegido?.id
   useEffect(() => {
@@ -341,6 +344,10 @@ function Noche({ todo }: { todo: Todo }) {
       ir(`/rutas/${nueva.id}`)
     }
   }
+
+  // Antes de chivarse hay que saber si hay cuentas
+  const { yo: cuenta, accesos, mira } = u
+  useEffect(() => { if (dialogo === 'chivato' && !cuenta && !accesos) mira().catch(() => {}) }, [dialogo, cuenta, accesos, mira])
 
   const c: Contexto = { lugares, ahora, yo, favoritos: misFavoritos, abre }
   const buscando = pestana === '' && !elegido && hallado
@@ -571,7 +578,7 @@ function Noche({ todo }: { todo: Todo }) {
       )}
       {dialogo === 'chivato' && elegido && (
         <Chivato
-          l={elegido} mio={aportes.find((a) => a.local_id === elegido.id)} va={u.correo ? 'publico' : hayNube ? 'espera' : 'movil'} alCerrar={() => setDialogo(null)}
+          l={elegido} mio={aportes.find((a) => a.local_id === elegido.id)} va={u.yo ? 'publico' : u.accesos?.length ? 'espera' : 'movil'} alCerrar={() => setDialogo(null)}
           alGuardar={(aporte) => { u.cambia({ que: 'aporte', aporte }); setDialogo(null); avisa('Chivatazo recibido. Ronda moral pagada.') }}
           alBorrar={() => { u.cambia({ que: 'borra-aporte', id: elegido.id }); setDialogo(null); avisa('Aquí nadie ha dicho nada.') }}
         />

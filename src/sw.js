@@ -12,7 +12,7 @@ self.addEventListener('activate', (e) => e.waitUntil(
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url)
   if (e.request.method !== 'GET' || u.origin !== location.origin || /^\/(api|\.well-known)\//.test(u.pathname)) return
-  if (e.request.mode === 'navigate') e.respondWith(portada(e.request))
+  if (e.request.mode === 'navigate') { if (u.pathname === new URL('./', location).pathname) e.respondWith(portada(e.request)) }
   else if (/\/(assets|datos)\//.test(u.pathname)) e.respondWith(fichero(e.request)) // con huella en el nombre: no cambian
 })
 

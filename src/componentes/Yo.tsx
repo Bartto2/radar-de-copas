@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { CONCEPTO, rango, RANGOS } from '../lib/frases'
 import { euros } from '../lib/precio'
-import { ACCESOS, bajaAportes, borraAporte, borraCuenta, cambiaAlias, entraCon, entraConCorreo, hayNube } from '../lib/nube'
-import type { Acceso, AporteAjeno } from '../lib/nube'
+import { bajaAportes, cambiaAlias, entraConCodigo, Fallo, pideCodigo, retiraAporte } from '../lib/nube'
 import type { Cambios, Espana } from '../lib/datos'
 import { CONCEPTOS } from '../lib/tipos'
-import type { Aporte, Local } from '../lib/tipos'
+import type { Aporte, AporteAjeno, Local, Proveedor } from '../lib/tipos'
 import type { Usuario } from '../lib/usuario'
 import { Icono } from './Iconos'
 
@@ -48,7 +47,7 @@ export function Yo({ u, nombre, abre, avisa, espana, cambios }: {
         </>
       )}
 
-      {u.perfil?.rol === 'admin' && <Moderar nombre={nombre} abre={abre} avisa={avisa} />}
+      {u.yo?.rol === 'admin' && <Moderar nombre={nombre} abre={abre} avisa={avisa} />}
 
       <h3>De dónde sale todo esto</h3>
       <div className="letra">
@@ -79,68 +78,111 @@ const dicho = (a: Pick<Aporte, 'precios' | 'horario' | 'musica' | 'ofrece'>) =>
     a.horario, ...a.musica, ...a.ofrece,
   ].filter(Boolean).join(' · ')
 
-const ENTRAR: Record<Acceso, string> = { google: 'Entrar con Google', apple: 'Entrar con Apple', email: 'Entrar con mi correo' }
+const ENTRAR: Record<Proveedor, string> = { google: 'Entrar con Google', apple: 'Entrar con Apple', correo: 'Entrar con mi correo' }
+/** Cuándo se pidió el código: al ir a leer el correo, el móvil puede cerrar la app. */
+const pedido = {
+  hay() { try { return Date.now() - Number(localStorage.getItem('radar-de-copas:codigo')) < 10 * 60_000 } catch { return false } },
+  pon(t: number) { try { localStorage.setItem('radar-de-copas:codigo', String(t)) } catch { /* modo privado */ } },
+}
+
+const pega = (e: unknown): string => {
+  const estado = e instanceof Fallo ? e.estado : 0
+  return estado === 400 ? 'Eso no parece estar bien escrito.'
+    : estado === 403 ? 'Ese código no es, o ya ha caducado. Pide otro.'
+    : estado === 429 ? 'Demasiadas veces seguidas. Prueba dentro de un rato.'
+    : 'El portero no contesta. Mira la conexión y vuelve a intentarlo.'
+}
 
 function Cuenta({ u, avisa }: { u: Usuario; avisa: (t: string) => void }) {
-  const [correo, setCorreo] = useState('')
-  const [pide, setPide] = useState(false)
-  const [mandado, setMandado] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => (location.hash === '#/yo/no' ? 'No hemos podido comprobar quién eres. Prueba otra vez.' : ''))
   const [borrar, setBorrar] = useState(false)
   const [alias, setAlias] = useState<string | null>(null)
-  const prueba = (p: Promise<unknown>) => { setError(''); return p.then(() => true, () => { setError('El portero no contesta. Mira la conexión y vuelve a intentarlo.'); return false }) }
+  const { yo, accesos, mira } = u
+  const prueba = (p: Promise<unknown>) => { setError(''); return p.then(() => true, (e) => { setError(pega(e)); return false }) }
+  useEffect(() => { mira().catch((e) => setError(pega(e))) }, [mira])
 
-  if (!hayNube) {
+  const quepega = error && <p className="error" role="alert">{error}</p>
+  if (yo) {
     return (
       <section className="cuenta-usuario">
-        <h3>Modo discreto</h3>
-        <p>Tus pecados, rutas y chivatazos se quedan en este móvil. Cuando se abran las cuentas, entrarás con Google, Apple o tu correo y te seguirán a todas partes.</p>
+        <h3>{yo.alias}{yo.rol === 'admin' && <span className="etiqueta">Admin</span>}</h3>
+        <p className="nota">{u.pendientes ? `${u.pendientes === 1 ? '1 cambio espera' : `${u.pendientes} cambios esperan`} cobertura para subir.` : 'Todo guardado en tu cuenta.'}</p>
+        {alias !== null && (
+          <form className="una-linea" onSubmit={async (e) => {
+            e.preventDefault()
+            if (await prueba(cambiaAlias(alias.trim()).then(mira))) { setAlias(null); avisa('Nuevo nombre de guerra guardado.') }
+          }}>
+            <label>Nombre de guerra<input className="campo" autoFocus required maxLength={30} value={alias} onChange={(e) => setAlias(e.target.value)} /></label>
+            <button className="boton acido" disabled={!alias.trim()}>Guardar</button>
+          </form>
+        )}
+        <div className="trio">
+          {alias === null && <button className="boton" onClick={() => setAlias(yo.alias)}>Cambiar nombre</button>}
+          <button className="boton" onClick={() => prueba(u.cierra(false))}>Salir</button>
+        </div>
+        <button className="enlace" onClick={() => prueba(u.cierra(true))}>Salir de todos mis móviles</button>
+        <button className="enlace" onBlur={() => setBorrar(false)}
+          onClick={async () => { if (!borrar) return setBorrar(true); if (await prueba(u.borra())) avisa('Cuenta borrada. Aquí no ha pasado nada.') }}>
+          {borrar ? '¿Seguro? Se borra todo y no hay vuelta atrás' : 'Borrar mi cuenta y todo lo mío'}
+        </button>
+        {quepega}
       </section>
     )
   }
-  if (!u.correo) {
+  if (!accesos?.length) {
     return (
       <section className="cuenta-usuario">
-        <h3>Entra y no pierdas nada</h3>
-        <p>Tus pecados y tus rutas, en todos tus móviles. Lo que ya tengas aquí se sube contigo.</p>
-        {mandado ? (
-          <p className="aviso"><Icono n="tic" />Te hemos mandado un enlace a {correo}. Ábrelo en este mismo móvil.</p>
-        ) : ACCESOS.map((a) => a === 'email' ? (
-          pide ? (
-            <form key={a} className="una-linea" onSubmit={async (e) => { e.preventDefault(); if (await prueba(entraConCorreo(correo))) setMandado(true) }}>
-              <label>Tu correo<input className="campo" type="email" required autoFocus autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} /></label>
-              <button className="boton acido">Mándame el enlace</button>
-            </form>
-          ) : <button key={a} className="boton" onClick={() => setPide(true)}>{ENTRAR[a]}</button>
-        ) : <button key={a} className="boton" onClick={() => prueba(entraCon(a))}>{ENTRAR[a]}</button>)}
-        {error && <p className="error" role="alert">{error}</p>}
+        <h3>Modo discreto</h3>
+        <p>Tus pecados, rutas y chivatazos se quedan en este móvil.{accesos && ' Cuando se abran las cuentas, entrarás con Google, Apple o tu correo y te seguirán a todas partes.'}</p>
+        {!accesos && !error && <p className="nota" role="status">Preguntando al portero si hay cuentas…</p>}
+        {quepega}
       </section>
     )
   }
   return (
     <section className="cuenta-usuario">
-      <h3>{u.perfil?.alias || 'Tu cuenta'}{u.perfil?.rol === 'admin' && <span className="etiqueta">Admin</span>}</h3>
-      <p>{u.correo}</p>
-      <p className="nota">{u.pendientes ? `${u.pendientes === 1 ? '1 cambio espera' : `${u.pendientes} cambios esperan`} cobertura para subir.` : 'Todo guardado en tu cuenta.'}</p>
-      {alias !== null && u.perfil && (
-        <form className="una-linea" onSubmit={async (e) => {
-          e.preventDefault()
-          if (await prueba(cambiaAlias(u.perfil!.id, alias.trim()))) { u.relee(); setAlias(null); avisa('Nuevo nombre de guerra guardado.') }
-        }}>
-          <label>Nombre de guerra<input className="campo" autoFocus required maxLength={30} value={alias} onChange={(e) => setAlias(e.target.value)} /></label>
-          <button className="boton acido" disabled={!alias.trim()}>Guardar</button>
-        </form>
-      )}
-      <div className="trio">
-        {alias === null && u.perfil && <button className="boton" onClick={() => setAlias(u.perfil!.alias)}>Cambiar nombre</button>}
-        <button className="boton" onClick={() => prueba(u.cierra())}>Salir</button>
-      </div>
-      <button className="enlace" onBlur={() => setBorrar(false)}
-        onClick={async () => { if (!borrar) return setBorrar(true); if (await prueba(borraCuenta())) avisa('Cuenta borrada. Aquí no ha pasado nada.') }}>
-        {borrar ? '¿Seguro? Se borra todo y no hay vuelta atrás' : 'Borrar mi cuenta y todo lo mío'}
-      </button>
-      {error && <p className="error" role="alert">{error}</p>}
+      <h3>Entra y no pierdas nada</h3>
+      {u.pendientes ? <p>Tu sesión ha caducado. Entra otra vez con la misma cuenta y sube lo que falta.</p>
+        : <p>Tus pecados y tus rutas, en todos tus móviles. Lo que ya tengas aquí se sube contigo.</p>}
+      {accesos.map((a) => a === 'correo' ? <PorCorreo key={a} prueba={prueba} mira={mira} /> : <a key={a} className="boton" href={`/api/entrar/${a}`}>{ENTRAR[a]}</a>)}
+      {quepega}
+      <p className="nota">No guardamos ni tu nombre ni tu correo. Entra siempre por la misma puerta: con otra es otra cuenta. <a href="./privacidad.html">Privacidad</a></p>
     </section>
+  )
+}
+
+/** Un código de ocho cifras al correo. Solo vale en el navegador que lo pide. */
+function PorCorreo({ prueba, mira }: { prueba: (p: Promise<unknown>) => Promise<boolean>; mira: () => Promise<void> }) {
+  const [paso, setPaso] = useState<'nada' | 'correo' | 'codigo'>(() => (pedido.hay() ? 'codigo' : 'nada'))
+  const [correo, setCorreo] = useState('')
+  const [codigo, setCodigo] = useState('')
+  if (paso === 'nada') return <button className="boton" onClick={() => setPaso('correo')}>{ENTRAR.correo}</button>
+  if (paso === 'correo') {
+    return (
+      <form className="una-linea" onSubmit={async (e) => {
+        e.preventDefault()
+        if (!(await prueba(pideCodigo(correo)))) return
+        pedido.pon(Date.now())
+        setPaso('codigo')
+      }}>
+        <label>Tu correo<input className="campo" type="email" required autoFocus autoComplete="email" maxLength={254} value={correo} onChange={(e) => setCorreo(e.target.value)} /></label>
+        <button className="boton acido">Mándame el código</button>
+      </form>
+    )
+  }
+  return (
+    <>
+      <p className="aviso"><Icono n="tic" />Te hemos mandado un código de ocho cifras{correo && ` a ${correo}`}. Vale diez minutos.</p>
+      <form className="una-linea" onSubmit={async (e) => {
+        e.preventDefault()
+        if (await prueba(entraConCodigo(codigo.replace(/\D/g, '')).then(mira))) pedido.pon(0)
+        else setCodigo('')
+      }}>
+        <label>El código<input className="campo" inputMode="numeric" autoComplete="one-time-code" required autoFocus maxLength={12} value={codigo} onChange={(e) => setCodigo(e.target.value)} /></label>
+        <button className="boton acido">Entrar</button>
+      </form>
+      <button className="enlace" onClick={() => { pedido.pon(0); setCodigo(''); setPaso('correo') }}>Pedir otro código</button>
+    </>
   )
 }
 
@@ -158,9 +200,9 @@ function Moderar({ nombre, abre, avisa }: { nombre: (id: string) => Local | unde
         {lista?.map((a) => (
           <li key={a.usuario + a.local_id} className="moderar">
             <button onClick={() => abre(a.local_id)}>
-              <span><b>{nombre(a.local_id)?.nombre ?? a.local_id}</b><small>{dicho(a)} — {a.perfiles?.alias}, {new Date(a.cambiado).toLocaleDateString('es-ES')}</small></span>
+              <span><b>{nombre(a.local_id)?.nombre ?? a.local_id}</b><small>{dicho(a)} — {a.alias}, {new Date(a.cambiado).toLocaleDateString('es-ES')}</small></span>
             </button>
-            <button aria-label="Retirar este chivatazo" onClick={() => borraAporte(a.usuario, a.local_id).then(
+            <button aria-label="Retirar este chivatazo" onClick={() => retiraAporte(a.usuario, a.local_id).then(
               () => { setLista((l) => l!.filter((x) => x !== a)); avisa('Chivatazo retirado.') },
               () => avisa('No se ha podido retirar.'),
             )}><Icono n="basura" /></button>

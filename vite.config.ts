@@ -22,16 +22,20 @@ const sinCobertura: Plugin = {
   },
 }
 
+// Lo que se pone en privacidad.html si no se han definido
+process.env.VITE_CONTACTO ||= 'el correo que aparece en la ficha de la app en Google Play'
+process.env.VITE_RESPONSABLE ||= 'quien publica la app, con el nombre que aparece en su ficha de Google Play'
+
 export default defineConfig({
   base: './', // vale igual en la raíz de un dominio que en una subcarpeta
   define: { __DATOS__: JSON.stringify(huellas) },
   plugins: [
     react(),
     // Casi todo el mundo empieza por Madrid: que vaya bajando mientras llega el código
-    { name: 'precarga', transformIndexHtml: () => [{ tag: 'link', injectTo: 'head', attrs: { rel: 'preload', as: 'fetch', crossorigin: '', href: `./datos/28.json?${huellas[28]}` } }] },
+    { name: 'precarga', transformIndexHtml: (_, { path }) => path !== '/index.html' ? [] : [{ tag: 'link', injectTo: 'head', attrs: { rel: 'preload', as: 'fetch', crossorigin: '', href: `./datos/28.json?${huellas[28]}` } }] },
     sinCobertura,
   ],
   // Nada incrustado en el CSS: las letras de otros alfabetos solo se bajan si hacen falta
-  build: { target: 'es2022', chunkSizeWarningLimit: 1200, assetsInlineLimit: 0 },
-  test: { include: ['src/**/*.test.ts'] },
+  build: { target: 'es2022', chunkSizeWarningLimit: 1200, assetsInlineLimit: 0, rolldownOptions: { input: ['index.html', 'privacidad.html'] } },
+  test: { include: ['src/**/*.test.ts', 'api/**/*.test.ts'] },
 })

@@ -1,20 +1,10 @@
+import type { Concepto } from '../../api/dominio/tipos.ts'
+
+export { CONCEPTOS, MAX_PARADAS, MUSICAS, OFERTAS } from '../../api/dominio/tipos.ts'
+export type { Aporte, AporteAjeno, Cambio, Concepto, Proveedor, Resumen, Ruta } from '../../api/dominio/tipos.ts'
+
 export const TIPOS = ['discoteca', 'pub', 'cocteleria', 'directo', 'karaoke'] as const
 export type Tipo = (typeof TIPOS)[number]
-
-export const CONCEPTOS = [
-  'entrada', 'copa', 'coctel', 'cerveza', 'chupito', 'refresco', 'agua', 'cachimba', 'botella', 'guardarropa',
-] as const
-export type Concepto = (typeof CONCEPTOS)[number]
-
-export const MUSICAS = [
-  'reguetón', 'comercial', 'house', 'techno', 'electrónica', 'latina', 'pop', 'rock', 'indie', 'hip hop',
-  '80s-90s', 'funk y soul', 'jazz y blues', 'flamenco', 'reggae',
-] as const
-
-export const OFERTAS = [
-  'conciertos', 'dj', 'cócteles', 'terraza', 'karaoke', 'lgtbi', 'reservados', 'varias salas', 'billar', 'dardos',
-  'cachimba', 'comida', 'comedia', 'espectáculo', 'piano', 'accesible',
-] as const
 
 /** Qué es un local en el censo del Ayuntamiento de Madrid. «baja» es que quien lo da por cerrado es OpenStreetMap. */
 export const CENSO = ['discoteca', 'sala', 'espectaculo', 'copas', 'bar', 'cerrado', 'baja'] as const
@@ -42,31 +32,6 @@ export interface Ficha {
   aviso?: string
   taquilla?: string
   fuentes: string[]
-}
-
-/** Lo que cuenta la gente de un local, ya resumido (vista resumen_locales). */
-export interface Resumen {
-  local_id: string
-  precios: Partial<Record<Concepto, { p: number; n: number }>>
-  musica: string[]
-  ofrece: string[]
-  horario: string | null
-  n: number
-}
-
-/** Lo que un usuario cuenta de un local. */
-export interface Aporte {
-  local_id: string
-  precios: Partial<Record<Concepto, number>>
-  musica: string[]
-  ofrece: string[]
-  horario: string | null
-}
-
-export interface Ruta {
-  id: string
-  nombre: string
-  paradas: string[]
 }
 
 export interface Local {

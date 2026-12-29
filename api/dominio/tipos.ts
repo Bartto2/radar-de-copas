@@ -1,0 +1,83 @@
+/** Lo que viaja entre la app y la API. Lo usan las dos, así que aquí no entra nada del navegador ni del servidor. */
+
+export const CONCEPTOS = [
+  'entrada', 'copa', 'coctel', 'cerveza', 'chupito', 'refresco', 'agua', 'cachimba', 'botella', 'guardarropa',
+] as const
+export type Concepto = (typeof CONCEPTOS)[number]
+
+export const MUSICAS = [
+  'reguetón', 'comercial', 'house', 'techno', 'electrónica', 'latina', 'pop', 'rock', 'indie', 'hip hop',
+  '80s-90s', 'funk y soul', 'jazz y blues', 'flamenco', 'reggae',
+] as const
+
+export const OFERTAS = [
+  'conciertos', 'dj', 'cócteles', 'terraza', 'karaoke', 'lgtbi', 'reservados', 'varias salas', 'billar', 'dardos',
+  'cachimba', 'comida', 'comedia', 'espectáculo', 'piano', 'accesible',
+] as const
+
+/** Lo que un usuario cuenta de un local. */
+export interface Aporte {
+  local_id: string
+  precios: Partial<Record<Concepto, number>>
+  musica: string[]
+  ofrece: string[]
+  horario: string | null
+}
+
+/** Lo que cuenta la gente de un local, ya resumido y sin nombres. */
+export interface Resumen {
+  local_id: string
+  precios: Partial<Record<Concepto, { p: number; n: number }>>
+  musica: string[]
+  ofrece: string[]
+  horario: string | null
+  n: number
+}
+
+/** Un chivatazo con su autor. Solo los ve un admin. */
+export interface AporteAjeno extends Aporte {
+  usuario: string
+  alias: string
+  cambiado: number
+}
+
+export interface Ruta {
+  id: string
+  nombre: string
+  paradas: string[]
+}
+export const MAX_PARADAS = 20
+
+/** Lo que guarda cada usuario: sus pecados (favoritos), sus rutas y lo que ha chivado. */
+export interface MisDatos {
+  favoritos: string[]
+  rutas: Ruta[]
+  aportes: Aporte[]
+}
+
+/** Un cambio. Se aplica en el móvil al momento y se manda a la API cuando se puede. */
+export type Cambio =
+  | { que: 'favorito'; id: string; si: boolean }
+  | { que: 'ruta'; ruta: Ruta }
+  | { que: 'borra-ruta'; id: string }
+  | { que: 'aporte'; aporte: Aporte }
+  | { que: 'borra-aporte'; id: string }
+/** Cuántos cambios caben en una petición. */
+export const LOTE = 40
+
+export type Rol = 'usuario' | 'admin'
+export const PROVEEDORES = ['google', 'apple', 'correo'] as const
+export type Proveedor = (typeof PROVEEDORES)[number]
+
+export interface Yo {
+  id: string
+  alias: string
+  rol: Rol
+  datos: MisDatos
+}
+
+export interface Sesion {
+  /** Las formas de entrar que están configuradas. Sin ninguna, no hay cuentas. */
+  accesos: Proveedor[]
+  yo: Yo | null
+}

@@ -1,0 +1,15 @@
+{
+  // La app publicada en Cloudflare: los ficheros de dist y, en /api, el Worker con su base de datos.
+  // Lo despliega .github/workflows/publicar.yml. Los secretos no van aquí: se guardan en Cloudflare.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "radar-de-copas",
+  "main": "api/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "preview_urls": false, // que no queden a mano versiones viejas
+  "assets": { "directory": "dist", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "BD", "database_name": "radar-de-copas", "database_id": "PENDIENTE", "migrations_dir": "api/migraciones" }],
+  // Peticiones a la API por minuto desde una misma red. Tras una de móvil hay mucha gente
+  "ratelimits": [{ "name": "FRENO", "namespace_id": "1", "simple": { "limit": 200, "period": 60 } }],
+  "triggers": { "crons": ["17 5 * * *"] }, // quita lo caducado
+  "observability": { "enabled": true }
+}

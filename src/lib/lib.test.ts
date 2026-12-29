@@ -4,12 +4,11 @@ import { completa } from './datos'
 import { enlaceMaps, entradas } from './enlaces'
 import { cuantos, nombreZonas, norma, parecido, pasa, SIN_FILTROS } from './filtros'
 import { aplica, comoCambios, NADA } from './misdatos'
-import type { Cambio } from './misdatos'
 import { clavePlaca, leePlaca } from './placa'
 import type { Placa } from './placa'
 import { bebida, corto, euros, gasto, nivel } from './precio'
 import { enlaceRuta, largo, minutosAPie, ordenaCerca } from './ruta'
-import type { Aporte, Local, Resumen } from './tipos'
+import type { Aporte, Cambio, Local, Resumen } from './tipos'
 import { CENTRO, vistaInicial } from './vista'
 
 const local = (x: Partial<Local> = {}): Local => ({

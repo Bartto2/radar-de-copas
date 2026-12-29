@@ -1,22 +1,7 @@
-import type { Aporte, Ruta } from './tipos'
-
-/** Lo que guarda cada usuario: sus pecados (favoritos), sus rutas y lo que ha chivado. */
-export interface MisDatos {
-  favoritos: string[]
-  rutas: Ruta[]
-  aportes: Aporte[]
-}
+import { MAX_PARADAS } from '../../api/dominio/tipos.ts'
+import type { Cambio, MisDatos } from '../../api/dominio/tipos.ts'
 
 export const NADA: MisDatos = { favoritos: [], rutas: [], aportes: [] }
-export const MAX_PARADAS = 20
-
-/** Un cambio. Se aplica en el móvil al momento y se manda a la nube cuando se puede. */
-export type Cambio =
-  | { que: 'favorito'; id: string; si: boolean }
-  | { que: 'ruta'; ruta: Ruta }
-  | { que: 'borra-ruta'; id: string }
-  | { que: 'aporte'; aporte: Aporte }
-  | { que: 'borra-aporte'; id: string }
 
 export function aplica(d: MisDatos, c: Cambio): MisDatos {
   switch (c.que) {

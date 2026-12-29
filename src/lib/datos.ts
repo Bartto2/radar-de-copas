@@ -20,7 +20,7 @@ async function baja<T>(nombre: string, priority: RequestPriority = 'low'): Promi
 }
 
 /** Cada provincia se baja una sola vez. Si falla, se puede volver a pedir. */
-function unaVez<T>(f: (codigo: string) => Promise<T>) {
+export function unaVez<T>(f: (codigo: string) => Promise<T>) {
   const pedidas = new Map<string, Promise<T>>()
   return (codigo: string) => {
     let p = pedidas.get(codigo)
