@@ -104,7 +104,7 @@ export const nocheDe = (ahora: number) => Math.floor(((ahora + SEMANA - 360) % S
 /** Hora a la que cierra como tarde cada clase de local en Madrid, por la Orden de 21 de abril de 2022. */
 const TOPE = { discoteca: 330, sala: 330, espectaculo: 330, copas: 180, bar: 120 }
 export function tope(censo: Censo | undefined, noche = 0): string | null {
-  if (!censo || censo === 'cerrado') return null
+  if (!censo || censo === 'cerrado' || censo === 'baja') return null
   return hora(TOPE[censo] + (noche === 4 || noche === 5 ? 30 : 0)) // viernes y sábado, media hora más
 }
 

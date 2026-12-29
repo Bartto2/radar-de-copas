@@ -60,7 +60,7 @@ class CerradosOSM(unittest.TestCase):
             json.dump({"elements": [
                 e(2025, **{"disused:amenity": "pub", "name": "Cerrado"}), e(2018, **{"disused:amenity": "pub", "name": "Hace mucho"}),
                 e(2025, **{"was:amenity": "pub", "amenity": "bar", "name": "Vivo"}), e(2025, **{"was:amenity": "bar", "was:name": "Antes", "name": "Óptica"}),
-                e(2025, amenity="nightclub", opening_hours="closed", name="Persiana"), e(2025, amenity="pub", name="Normal"),
+                e(2025, amenity="nightclub", opening_hours="closed", name="Persiana"), e(2025, amenity="nightclub", opening_hours="off; May-Sep 23:00-06:00", name="De verano"), e(2025, amenity="pub", name="Normal"),
             ]}, f)
             f.flush()
             self.assertEqual(sorted(x["nombre"] for x in g.cerrados_osm(f.name)), ["Antes", "Cerrado", "Persiana", "Óptica"])

@@ -11,7 +11,7 @@ export const TIPO: Record<Tipo, { uno: string; varios: string }> = {
   karaoke: { uno: 'Karaoke', varios: 'Karaokes' },
 }
 
-export const EN_CENSO: Record<Exclude<Censo, 'cerrado'>, string> = {
+export const EN_CENSO: Record<Exclude<Censo, 'cerrado' | 'baja'>, string> = {
   discoteca: 'discoteca', sala: 'sala de fiestas', espectaculo: 'café espectáculo', copas: 'bar de copas', bar: 'bar o restaurante',
 }
 

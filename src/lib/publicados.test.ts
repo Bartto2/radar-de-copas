@@ -29,8 +29,8 @@ it('cada local tiene lo suyo y cae en España', () => {
 })
 it('el censo solo habla de Madrid y de casi toda su noche', () => {
   expect(censo.clases).toEqual(CENSO)
-  expect(malos((l) => !l[16] || (CENSO[l[16] - 1] && ciudades[zonas[l[5]][2]][0] === 'Madrid'))).toEqual([])
-  expect(madrid.filter((l) => l[16] && CENSO[l[16] - 1] !== 'cerrado').length).toBeGreaterThan(1000)
+  expect(malos((l) => !l[16] || CENSO[l[16] - 1] === 'baja' || (CENSO[l[16] - 1] && ciudades[zonas[l[5]][2]][0] === 'Madrid'))).toEqual([])
+  expect(madrid.filter((l) => l[16] && !['cerrado', 'baja'].includes(CENSO[l[16] - 1])).length).toBeGreaterThan(1000)
 })
 it('las zonas apuntan a ciudades y provincias que existen y todas tienen nombre', () => {
   expect(zonas.every((z: any[]) => z[0] && ciudades[z[2]])).toBe(true)

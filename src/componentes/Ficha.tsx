@@ -63,6 +63,7 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
     <article className="ficha">
       <p className={`estado ${e ? (e.abierto ? 'abierto' : 'cerrado') : ''}`}><b>{frase.largo}.</b> {!e && cierra ? `Hoy, hasta las ${cierra} como mucho.` : frase.guasa}</p>
       {l.censo === 'cerrado' && <p className="aviso"><Icono n="aviso" /><span>En el <a href={CENSO} target="_blank" rel="noreferrer">censo de Madrid</a> consta cerrado. Asegúrate de que sigue vivo.</span></p>}
+      {l.censo === 'baja' && <p className="aviso"><Icono n="aviso" /><span>En <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> lo dan por cerrado; otras fuentes, no. Asegúrate de que sigue vivo.</span></p>}
 
       <div className={`cuenta nivel${n}`}>
         <Coctel tipo={l.tipo} nivel={n} />
@@ -128,7 +129,7 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
         </>
       ) : (
         <p className="nota">
-          Nadie nos lo ha confirmado. {l.censo && l.censo !== 'cerrado' ? (
+          Nadie nos lo ha confirmado. {l.censo && l.censo !== 'cerrado' && l.censo !== 'baja' ? (
             <>En el <a href={CENSO} target="_blank" rel="noreferrer">censo de Madrid</a> consta como {EN_CENSO[l.censo]},
               que <a href={NORMA} target="_blank" rel="noreferrer">por norma</a> cierra como tarde a las {tope(l.censo)}</>
           ) : ciudad.provincia === 'Madrid' && (

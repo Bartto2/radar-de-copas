@@ -16,8 +16,8 @@ export const OFERTAS = [
   'cachimba', 'comida', 'comedia', 'espectáculo', 'piano', 'accesible',
 ] as const
 
-/** Qué es un local en el censo del Ayuntamiento de Madrid. */
-export const CENSO = ['discoteca', 'sala', 'espectaculo', 'copas', 'bar', 'cerrado'] as const
+/** Qué es un local en el censo del Ayuntamiento de Madrid. «baja» es que quien lo da por cerrado es OpenStreetMap. */
+export const CENSO = ['discoteca', 'sala', 'espectaculo', 'copas', 'bar', 'cerrado', 'baja'] as const
 export type Censo = (typeof CENSO)[number]
 
 export type Punto = [lon: number, lat: number]

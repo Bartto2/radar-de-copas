@@ -34,7 +34,8 @@ DE_CATEGORIA = {
     "music_venue": "directo", "comedy_club": "directo", "jazz_and_blues_venue": "directo", "karaoke_venue": "karaoke",
 }
 # Qué es cada local para el censo de Madrid. Las tres primeras pueden cerrar a la misma hora
-CENSO = ["discoteca", "sala", "espectaculo", "copas", "bar", "cerrado"]
+# (y las dos últimas, los que da por cerrados el censo y los que da por cerrados OpenStreetMap)
+CENSO = ["discoteca", "sala", "espectaculo", "copas", "bar", "cerrado", "baja"]
 HOSTELERIA = re.compile(r"(^|_)(bar|pub|gastropub|cafe|lounge|venue|restaurant)(_|$)")
 SIN_ROTULO = re.compile(r"\b(s r|n s|muestra|rotulo|r\w* tulo|sin (referencia|informa\w*|nombre)|union local|licencia|dintel|fachada)\b")
 # En OSM hay fichas que nadie toca desde hace años: ni horarios de antes de la pandemia ni locales nuevos sin repasar
@@ -240,7 +241,7 @@ def de_osm(ruta, extras):
         t, c = e.get("tags", {}), e.get("center", e)
         if not t.get("name") or FUERA.search(norma(t["name"])) or any(re.match("disused|abandoned|was:", k) for k in t):
             continue
-        if re.fullmatch(r"(off|closed)\b.*", t.get("opening_hours", "")):  # cerrado para siempre
+        if CERRADO.fullmatch(t.get("opening_hours", "")):
             continue
         n, am, horario = norma(t["name"]), t.get("amenity"), horario_simple(t.get("opening_hours"))
         tipo = {"nightclub": "discoteca", "karaoke_box": "karaoke", "music_venue": "directo"}.get(am)
@@ -271,12 +272,15 @@ def de_osm(ruta, extras):
                "conf": 0.8}
 
 
+CERRADO = re.compile(r'(off|closed)( "[^"]*")?')  # para siempre; "off; May-Sep 23:00-06:00" es que cierra en invierno
+
+
 def cerrados_osm(ruta):
     """Los que alguien ha dado por cerrados en OSM. El nombre puede ser ya el del negocio que hay ahora: se miran todos."""
     for e in json.load(open(ruta))["elements"]:
         t, c = e.get("tags", {}), e.get("center", e)
         antes = "amenity" not in t and any(re.fullmatch("(disused|abandoned|was):amenity", k) for k in t)
-        if (antes or re.fullmatch(r"(off|closed)\b.*", t.get("opening_hours", ""))) and edicion(e) >= NUEVOS_DESDE:
+        if (antes or CERRADO.fullmatch(t.get("opening_hours", ""))) and edicion(e) >= NUEVOS_DESDE:
             for n in {t[k] for k in ("name", "old_name", "disused:name", "abandoned:name", "was:name") if t.get(k)}:
                 yield {"nombre": n, "lon": c["lon"], "lat": c["lat"], "pueblo": ""}
 
@@ -531,9 +535,11 @@ def principal():
     if len(sys.argv) > 3:
         muertos = list(cerrados_osm(sys.argv[3]))
         mapa.situa(muertos)
-        fuera = {id(y): y for o in muertos for y in rej.cerca(o, 150) if iguales(o, y) and not y.get("vivo")}
-        todos = [x for x in todos if id(x) not in fuera]
-        print("OSM: da por cerrados", len(fuera), "·", ", ".join(y["nombre"] for y in fuera.values()))
+        # Overture los mantiene: no se quitan, se avisa
+        duda = {id(y): y for o in muertos for y in rej.cerca(o, 150) if iguales(o, y) and not y.get("vivo")}
+        for y in duda.values():
+            y["censo"] = "baja"
+        print("OSM: da por cerrados", len(duda), "·", ", ".join(y["nombre"] for y in duda.values()))
 
     # Provincia por código postal; si falta, la del vecino más próximo que lo tenga
     bien = lambda x: re.fullmatch(r"\d{5}", x["cp"]) and 1 <= int(x["cp"][:2]) <= 52
@@ -607,7 +613,7 @@ def principal():
                 poligonos.append({"type": "Feature", "id": iz, "properties": {}, "geometry": mapping(g)})
 
     # Delante, los que se conocen mejor: esos ganan sitio en el mapa
-    todos.sort(key=lambda x: (x.get("censo") == "cerrado", -x["conf"] - 0.5 * (x.get("censo") in CENSO[:4])))
+    todos.sort(key=lambda x: (x.get("censo") in CENSO[5:], -x["conf"] - 0.5 * (x.get("censo") in CENSO[:4])))
     if len({x["id"] for x in todos}) != len(todos):
         sys.exit("Hay identificadores repetidos: alarga el recorte de id")
     filas = {True: [], False: []}

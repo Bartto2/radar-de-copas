@@ -22,6 +22,7 @@ describe('lo que dice la norma en Madrid', () => {
     expect(tope('copas', 6)).toBe('03:00')
     expect(tope('bar')).toBe('02:00')
     expect(tope('cerrado', 4)).toBeNull()
+    expect(tope('baja', 4)).toBeNull()
     expect(tope(undefined, 4)).toBeNull()
   })
   it('trasnocha quien cierra a partir de las cinco, y su horario manda sobre la norma', () => {

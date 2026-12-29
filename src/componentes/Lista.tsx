@@ -39,7 +39,8 @@ export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactN
           <small>{TIPO[l.tipo].uno} · {dondeEsta(l, c.lugares)}{c.yo && ` · ${distancia(metros(c.yo, [l.lon, l.lat]))}`}</small>
           {e ? <small className={e.abierto ? 'abierto' : 'cerrado'}>{fraseEstado(e, Math.floor(ahora / 1440)).corto}</small>
             : cierra ? <small>Hoy, hasta las {cierra} como mucho</small>
-            : l.censo === 'cerrado' && <small className="cerrado">Consta cerrado en el censo</small>}
+            : l.censo === 'cerrado' ? <small className="cerrado">Consta cerrado en el censo</small>
+            : l.censo === 'baja' && <small className="cerrado">Dicen que ha cerrado</small>}
         </span>
         <span className={`precios nivel${n}`}>
           {l.precios.entrada && <span><small>Entrada</small><Tique p={l.precios.entrada} /></span>}
