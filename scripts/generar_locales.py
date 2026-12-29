@@ -4,11 +4,12 @@
   barrios.json               polígonos de los barrios
   fichas.json                precios, horarios y taquillas con su fuente
   rutas.json                 las rutas de la casa
-Uso: python3 scripts/generar_locales.py <sitios.parquet> <barrios.parquet> [osm.json]
+Uso: python3 scripts/generar_locales.py <sitios.parquet> <barrios.parquet> [osm.json [censo.json]]
 Necesita: pip install pyarrow numpy shapely
 """
 import collections
 import difflib
+import functools
 import hashlib
 import json
 import math
@@ -30,6 +31,10 @@ DE_CATEGORIA = {
     "cocktail_bar": "cocteleria", "lounge": "cocteleria", "piano_bar": "cocteleria", "beach_bar": "cocteleria",
     "music_venue": "directo", "comedy_club": "directo", "jazz_and_blues_venue": "directo", "karaoke_venue": "karaoke",
 }
+# Qué es cada local para el censo de Madrid. Las tres primeras pueden cerrar a la misma hora
+CENSO = ["discoteca", "sala", "espectaculo", "copas", "bar", "cerrado"]
+HOSTELERIA = re.compile(r"(^|_)(bar|pub|gastropub|cafe|lounge|venue|restaurant)(_|$)")
+SIN_ROTULO = re.compile(r"\b(s r|n s|muestra|rotulo|r\w* tulo|sin (referencia|informa\w*|nombre)|union local|licencia|dintel|fachada)\b")
 # En OSM hay fichas que nadie toca desde hace años: ni horarios de antes de la pandemia ni locales nuevos sin repasar
 HORARIO_DESDE, NUEVOS_DESDE = 2021, 2022
 MINIMO = {"music_venue": 0.7, "bar": 0.6, "pub": 0.6, "lounge": 0.7}
@@ -66,8 +71,8 @@ FUERA = re.compile(
     r"apuestas|juego|polideportivo|urbanizacion|parking|heladeria|churreria|pasteleria|panaderia|pizzeria|kebab|burger|"
     r"hamburgueseria|pescaderia|carniceria|supermercado|infantil|kids|play\w*|ludoteca|juzgado|animacion\w*|agencia|agency|"
     r"travel|viajes|bodas|wedding\w*|fotogra\w*|marketing|consulting|abogad\w*|clinica|dental|colegio|residencia|camping|"
-    r"caravan\w*|piscina|padel|tenis|futbol|golf|nautico|hipic\w*|ajedrez|limusina\w*|taxi|alquiler|rent|joven|hub|"
-    r"comunidad de propietarios|ropa|moda|joyeria|loca fm|muevete|lets|s l u?|c b)\b")
+    r"caravan\w*|pruebas?|impresion|gratis|despedidas?|crawl|tours?|discomarket|executives club|men s club|evolution privee|starving conciertos|piscina|padel|tenis|futbol|golf|nautico|hipic\w*|ajedrez|limusina\w*|taxi|alquiler|rent|joven|hub|"
+    r"comunidad de propietarios|ropa|moda|joyeria|loca fm|muevete|lets|s l u?|c b|baza dj)\b|^dj\b")
 FUERA_DIRECTO = re.compile(
     r"\b(municipal|cultura\w*|cultural|auditori\w*|plaza|placa|plaça|parque|parc|jardines|castillo|castell|palacio|palau|"
     r"museo|museu|museum|orquesta|orquestra|banda|coro|coral|cor|ensayo|assaig|penas?|falla|feria\w*|recinto|estadi\w*|arena|"
@@ -78,6 +83,7 @@ FUERA_COPAS = re.compile(
     r"^(restaurante?|cafeteria|cerveceria|cervesseria|la cerveceria|bodega|bodeguita|bodegita|meson|asador|taberna|tasca|"
     r"marisqueria|granja|forn|bar cafeteria|bar restaurante?|bocateria|sidreria|gastrobar|chiringuito|churreria|el meson)\b|"
     r"\b(restaurante?|tapas|tapeo|pizza|sushi|desayunos|bocadillos|arroceria|gastro ?bar|cafeteria)\b")
+FUERA_BAILE = re.compile(r"^(?!.*\b(\w*club|sala|lounge)\b)(restaurante?|bar de tapas|(bar )?cafeteria|cerveceria|meson|taberna|chiringuito)\b")
 SI_DIRECTO = re.compile(
     r"\b(salas?|\w*club|pub|bar|rock\w*|jazz|blues|live|disco\w*|cafe|concert\w*|cabaret|tablao|flamenc\w*|lounge|night|"
     r"copas|karaoke|metal|punk|indie|groove|soul|funk|vinyl|vinilo|stage|backstage|ballroom|dance|dj|cerve\w*|irish|comedy)\b")
@@ -128,14 +134,17 @@ def de_noche(horario, desde=16):
     return False
 
 
+def capitales(n):
+    return " ".join(p if i and p in ("DJ", "II", "III", "IV", "VIP") else
+                    (p.lower() if i and p.lower() in ("de", "del", "la", "el", "las", "los", "y", "en") else p.capitalize())
+                    for i, p in enumerate(n.split(" ")))
+
+
 def titulo(n):
-    if n.isupper() and len(n) > 6 and " " in n:
-        n = " ".join(p if i and p in ("DJ", "II", "III", "IV", "VIP") else
-                     (p.lower() if i and p.lower() in ("de", "del", "la", "el", "las", "los", "y", "en") else p.capitalize())
-                     for i, p in enumerate(n.split(" ")))
-    return n
+    return capitales(n) if n.isupper() and len(n) > 6 and " " in n else n
 
 
+@functools.lru_cache(maxsize=None)
 def nucleo(nombre, ciudad=""):
     n = VACIAS.sub(" ", norma(nombre))
     if ciudad:
@@ -174,6 +183,24 @@ def usuario_ig(urls):
     return None
 
 
+def tipo_overture(cat, n, confianza):
+    """Discoteca, pub... o None si no está claro que sea un sitio de copas."""
+    if confianza < MINIMO.get(cat, 0.55) or (cat == "bar" and not SI_BAR.search(n)):
+        return None
+    tipo = DE_CATEGORIA.get(cat)
+    if tipo == "directo" and (FUERA_DIRECTO.search(n) or not SI_DIRECTO.search(n)):
+        return None
+    if re.search(r"\b(discoteca|disco)\b", n):
+        return "discoteca" if tipo else None
+    if not tipo or (tipo in ("pub", "cocteleria") and FUERA_COPAS.search(n)) or (tipo == "discoteca" and FUERA_BAILE.search(n)):
+        return None
+    if tipo == "discoteca" and re.search(r"\bpub\b", n) and not re.search(r"\b(\w*club|sala)\b", n):
+        return "pub"
+    if "karaoke" in n:
+        return "karaoke"
+    return "cocteleria" if cat == "bar" and re.search(r"coctel|cocktail", n) else tipo
+
+
 def de_overture(ruta, extras):
     for x in pq.read_table(ruta).to_pylist():
         dirs = (x["addresses"] or [{}])[0]
@@ -185,33 +212,19 @@ def de_overture(ruta, extras):
         nombre = re.sub(r"\s+", " ", x["names"]["primary"]).strip(" .-·")
         n = norma(nombre)
         extra = next((e for e in extras if cp.startswith(e["cp"]) and re.search(e["busca"], n)), None)
-        if extra:
-            tipo = extra["tipo"]
-        else:
-            if cat not in DE_CATEGORIA or x["confidence"] < MINIMO.get(cat, 0.55):
-                continue
-            if not n or len(nombre) > 60 or re.search(r"\d{6}", n) or FUERA.search(n):
-                continue
-            if cat == "bar" and not SI_BAR.search(n):
-                continue
-            tipo = DE_CATEGORIA[cat]
-            if tipo == "directo" and (FUERA_DIRECTO.search(n) or not SI_DIRECTO.search(n)):
-                continue
-            if tipo in ("pub", "cocteleria") and FUERA_COPAS.search(n):
-                continue
-            if re.search(r"\b(discoteca|disco)\b", n):
-                tipo = "discoteca"
-            elif "karaoke" in n:
-                tipo = "karaoke"
-            elif cat == "bar" and re.search(r"coctel|cocktail", n):
-                tipo = "cocteleria"
+        if not extra and (not n or len(nombre) > 60 or re.search(r"\d{6}", n) or FUERA.search(n)):
+            continue
+        tipo = extra["tipo"] if extra else tipo_overture(cat, n, x["confidence"])
+        # Los bares de Madrid que no se sabe si son de copas van sin tipo: lo dirá el censo
+        if not tipo and not (cp.startswith("280") and HOSTELERIA.search(cat) and x["confidence"] >= 0.4):
+            continue
         mus, of = etiquetas(nombre, cat)
         web = next((u for u in x["websites"] or [] if not re.search(r"facebook|instagram|google\.", u)), None)
         fb = next((u for u in x["socials"] or [] if "facebook.com" in u), None)
         yield {"id": x["id"].replace("-", "")[:12], "nombre": titulo(nombre), "tipo": tipo, "lon": round(x["bbox"]["xmin"], 5),
                "lat": round(x["bbox"]["ymin"], 5), "dir": (dirs.get("freeform") or "").strip(" ,"), "cp": cp,
                "pueblo": norma(dirs.get("locality") or ""), "web": limpia_url(web), "tel": (x["phones"] or [None])[0], "ig": usuario_ig(x["socials"]),
-               "fb": limpia_url(fb), "horario": None, "musica": mus, "ofrece": of, "conf": x["confidence"]}
+               "fb": limpia_url(fb), "horario": None, "musica": mus, "ofrece": of, "conf": x["confidence"], "cat": cat}
 
 
 def edicion(e):
@@ -335,14 +348,97 @@ class Mapa:
         return {norma(v) for v in re.split(r"\s*/\s*", n["primary"]) + [dict(n["common"] or []).get("es") or ""]}
 
 
+TIPO_VIA = {**{t: t for t in ("calle plaza paseo avenida ronda travesia cuesta costanilla carrera carretera glorieta corredera "
+                              "callejon pasaje camino").split()},
+            "c": "calle", "cl": "calle", "pza": "plaza", "pl": "plaza", "p o": "paseo", "avda": "avenida", "avd": "avenida", "av": "avenida",
+            "ctra": "carretera"}
+VIA = rf"(?:(?P<tipo>{'|'.join(TIPO_VIA)})\b ?)?(?:(?:de|del|la|el|los|las) )*"
+CALLE = [re.compile(rf"^{VIA}(?P<via>.+?)[ ,]+(?:n |no |num |numero )?(?P<num>\d+)\b"), re.compile(rf"^(?P<num>\d+),? {VIA}(?P<via>[^,]+)")]
+
+
+class Censo:
+    """Qué es cada local de Madrid para el Ayuntamiento y en qué puerta está."""
+
+    def __init__(self, ruta):
+        d = json.load(open(ruta))
+        self.fecha, self.locales, self.puertas = d["fecha"], sorted(d["locales"], key=lambda c: CENSO.index(c["clase"])), {}
+        for c in self.locales:
+            c["muni"] = "Madrid"
+            if c["num"]:
+                via = re.sub(r"^((de|del|la|el|los|las) )+", "", norma(c["via"]))
+                p = self.puertas.setdefault((norma(c["tipo_via"]), via, c["num"]), {**c, "clases": set()})
+                p["clases"].update({c["clase"]} & set(CENSO[:4]))
+
+    def puerta(self, dir):
+        m = next((m for r in CALLE if (m := r.match(norma(dir)))), None)
+        return m and self.puertas.get((TIPO_VIA[m["tipo"] or "calle"], m["via"], m["num"]))
+
+    def recoloca(self, xs):
+        """Los que Overture pone lejos de su dirección."""
+        n = 0
+        for x in xs:
+            p = self.puerta(x["dir"]) if x["cp"].startswith("280") or x["pueblo"] == "madrid" else None
+            if p and metros(x, p) > 100:
+                x["lon"], x["lat"], n = round(p["lon"], 5), round(p["lat"], 5), n + 1
+        print("Censo: recoloca", n)
+
+    def cruza(self, todos, rej, dudosos):
+        """Muchos rótulos del censo son de hace años: los que faltan solo entran si los conoce también otra fuente."""
+        duda, nuevos = Rejilla(), []
+        for x in dudosos:
+            duda.pon(x)
+        for c in self.locales:
+            n, copas = norma(c["nombre"]), c["clase"] in CENSO[:4]
+            if SIN_ROTULO.search(n) or not re.sub(r"\W", "", VACIAS.sub(" ", n)):
+                continue
+            cerca = lambda r: min((y for y in r.cerca(c, 600 if copas else 150) if iguales(c, y)), key=lambda y: metros(c, y), default=None)
+            x = cerca(rej)
+            if not x and copas and not FUERA.search(n) and (x := cerca(duda)):
+                n = norma(x["nombre"])
+                x["tipo"] = ("karaoke" if "karaoke" in n else "discoteca" if c["clase"] in ("discoteca", "sala") else
+                             "cocteleria" if re.search(r"coctel|cocktail", n) else DE_CATEGORIA.get(x.get("cat"), "pub"))
+                rej.pon(x)
+                nuevos.append(x)
+            if x:
+                x.setdefault("censo", c["clase"])
+                if not x["dir"] and c["num"]:
+                    x["dir"] = f"{c['tipo_via']} {capitales(c['via'])}, {c['num']}"
+        todos += nuevos
+        # Con otro nombre pero en la misma puerta: cambia el rótulo, no lo que es
+        for x in todos:
+            p = x["muni"] == "Madrid" and "censo" not in x and self.puerta(x["dir"])
+            if p and len(p["clases"]) == 1:
+                x["censo"] = [*p["clases"]][0]
+        # El mismo nombre en dos sitios y solo uno en el censo: el otro es una dirección vieja
+        corto = lambda x: re.sub(r"^((discoteca|disco|sala|pub|bar|la|el|the) )+", "", norma(x["nombre"]))
+        buenos = {corto(x): x for x in todos if x.get("censo") in CENSO[:4]}
+        viejos = [x for x in todos if x["muni"] == "Madrid" and "censo" not in x and len(corto(x)) > 4 and corto(x) in buenos]
+        for x in viejos:
+            for k in ("web", "tel", "ig", "fb", "horario", "edicion"):
+                buenos[corto(x)][k] = buenos[corto(x)].get(k) or x.get(k)
+            todos.remove(x)
+        print("Censo: añade", len(nuevos), "y quita", len(viejos), "repetidos:", ", ".join(x["nombre"] for x in viejos))
+        print("  ", collections.Counter(x["censo"] for x in todos if "censo" in x).most_common())
+
+
 def principal():
     lee = lambda n: json.load(open(os.path.join(RAIZ, "datos", n)))
     mapa = Mapa(sys.argv[2])
     todos, rej = [], Rejilla()
     extras = lee("extras.json")
     ov = sorted(de_overture(sys.argv[1], extras["extras"]), key=lambda x: -x["conf"])
+    censo = Censo(sys.argv[4]) if len(sys.argv) > 4 else None
+    for x in ov:  # direcciones mal copiadas
+        for c in extras["corrige"]:
+            if x["cp"] == c["cp"] and re.search(c["busca"], norma(x["nombre"])):
+                x["dir"] = c["dir"]
+    if censo:
+        censo.recoloca(ov)
     mapa.situa(ov)
+    dudosos = [x for x in ov if not x["tipo"]]
     for x in ov:
+        if not x["tipo"] or norma(x["nombre"]) == norma(x["muni"]):
+            continue
         ya = min((y for y in rej.cerca(x, 600) if iguales(x, y)), key=lambda y: metros(x, y), default=None)
         if ya:
             for k in ("web", "tel", "ig", "fb", "dir", "cp"):
@@ -374,7 +470,11 @@ def principal():
                 nuevos += 1
                 rej.pon(o)
                 todos.append(o)
+            elif o["muni"] == "Madrid":
+                dudosos.append(o)
         print("OSM: completa", casados, "y añade", nuevos)
+    if censo:
+        censo.cruza(todos, rej, dudosos)
 
     # Provincia por código postal; si falta, la del vecino más próximo que lo tenga
     bien = lambda x: re.fullmatch(r"\d{5}", x["cp"]) and 1 <= int(x["cp"][:2]) <= 52
@@ -441,14 +541,16 @@ def principal():
                 g = mapa.g[j].simplify(0.00006 if muni == "Madrid" else 0.0003)
                 poligonos.append({"type": "Feature", "id": iz, "properties": {}, "geometry": mapping(g)})
 
-    todos.sort(key=lambda x: -x["conf"])
+    # Delante, los que se conocen mejor: esos ganan sitio en el mapa
+    todos.sort(key=lambda x: (x.get("censo") == "cerrado", -x["conf"] - 0.5 * (x.get("censo") in CENSO[:4])))
     if len({x["id"] for x in todos}) != len(todos):
         sys.exit("Hay identificadores repetidos: alarga el recorte de id")
     filas = {True: [], False: []}
     for x in todos:
         f = [x["id"], x["nombre"], TIPOS.index(x["tipo"]), x["lon"], x["lat"], x["zona"], x["dir"], x["cp"], x["web"], x["tel"],
-             x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"], x["musica"], x["ofrece"], x["horario"] and x["edicion"]]
-        f = [0 if v in (None, "", []) and i > 5 else v for i, v in enumerate(f)]
+             x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"], x["musica"], x["ofrece"], x["horario"] and x["edicion"],
+             "censo" in x and CENSO.index(x["censo"]) + 1]
+        f = [0 if v in (None, "", [], False) and i > 5 else v for i, v in enumerate(f)]
         while f[-1] == 0 and len(f) > 6:
             f.pop()
         filas[PROVINCIAS[x["prov"]] == "Madrid"].append(f)
@@ -463,7 +565,8 @@ def principal():
     escribe = lambda n, d: json.dump(d, open(os.path.join(sal, n), "w"), ensure_ascii=False, separators=(",", ":"))
     escribe("madrid.json", filas[True])
     escribe("resto.json", filas[False])
-    escribe("zonas.json", {"tipos": TIPOS, "provincias": PROVINCIAS, "ciudades": ciudades, "zonas": zonas})
+    escribe("zonas.json", {"tipos": TIPOS, "provincias": PROVINCIAS, "ciudades": ciudades, "zonas": zonas,
+                          "censo": censo and {"clases": CENSO, "fecha": censo.fecha}})
     escribe("barrios.json", {"type": "FeatureCollection", "features": poligonos})
     escribe("fichas.json", {"consultado": org["consultado"], "fichas": fichas})
     escribe("rutas.json", rutas)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { fraseEstado, TIPO } from '../lib/frases'
-import { estado } from '../lib/horario'
+import { estado, nocheDe, tope } from '../lib/horario'
 import { bebida, euros, nivel } from '../lib/precio'
 import { distancia, metros } from '../lib/ruta'
 import type { Lugares } from '../lib/datos'
@@ -27,6 +27,7 @@ export const dondeEsta = (l: Local, { zonas, ciudades }: Lugares) => {
 export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactNode }) {
   const ahora = c.ahora(l.lon)
   const e = estado(l.horario, ahora)
+  const cierra = tope(l.censo, nocheDe(ahora))
   const n = nivel(l)
   const b = bebida(l)
   return (
@@ -36,7 +37,9 @@ export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactN
         <span className="datos">
           <strong>{l.nombre}{c.favoritos.has(l.id) && <i className="pecado"><Icono n="corazon" lleno /></i>}</strong>
           <small>{TIPO[l.tipo].uno} · {dondeEsta(l, c.lugares)}{c.yo && ` · ${distancia(metros(c.yo, [l.lon, l.lat]))}`}</small>
-          {e && <small className={e.abierto ? 'abierto' : 'cerrado'}>{fraseEstado(e, Math.floor(ahora / 1440)).corto}</small>}
+          {e ? <small className={e.abierto ? 'abierto' : 'cerrado'}>{fraseEstado(e, Math.floor(ahora / 1440)).corto}</small>
+            : cierra ? <small>Hoy, hasta las {cierra} como mucho</small>
+            : l.censo === 'cerrado' && <small className="cerrado">Consta cerrado en el censo</small>}
         </span>
         <span className={`precios nivel${n}`}>
           {l.precios.entrada && <span><small>Entrada</small><Tique p={l.precios.entrada} /></span>}

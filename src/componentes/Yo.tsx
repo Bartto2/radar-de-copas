@@ -8,12 +8,13 @@ import type { Aporte, Local } from '../lib/tipos'
 import type { Usuario } from '../lib/usuario'
 import { Icono } from './Iconos'
 
-export function Yo({ u, nombre, abre, avisa, total, consultado }: {
+export function Yo({ u, nombre, abre, avisa, total, consultado, censo }: {
   u: Usuario
   nombre: (id: string) => Local | undefined
   abre: (id: string) => void
   avisa: (t: string) => void
   total: number
+  censo?: string
   consultado: string
 }) {
   const { aportes, favoritos, rutas } = u.datos
@@ -53,7 +54,8 @@ export function Yo({ u, nombre, abre, avisa, total, consultado }: {
         <p>
           <b>{total.toLocaleString('es-ES')} locales</b> de <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> (CDLA Permissive 2.0)
           y <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL), que también pone calles, barrios y parte
-          de los horarios. El mapa es de{' '}
+          de los horarios, y el <a href="https://datos.madrid.es/dataset/200085-0-censo-locales" target="_blank" rel="noreferrer">censo de locales
+          del Ayuntamiento de Madrid</a> (CC BY 4.0{censo && `, del ${new Date(censo).toLocaleDateString('es-ES')}`}). El mapa es de{' '}
           <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>.
         </p>
         <p>

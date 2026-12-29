@@ -1,6 +1,6 @@
 import { dominio, direccionWeb, enlaceMaps, entradas } from '../lib/enlaces'
-import { CONCEPTO, etiqueta, fraseEstado, NIVEL, TIPO } from '../lib/frases'
-import { DIAS_LARGOS, estado, tabla } from '../lib/horario'
+import { CONCEPTO, EN_CENSO, etiqueta, fraseEstado, NIVEL, TIPO } from '../lib/frases'
+import { DIAS_LARGOS, estado, nocheDe, tabla, tope } from '../lib/horario'
 import { bebida, euros, medio, nivel } from '../lib/precio'
 import { CONCEPTOS } from '../lib/tipos'
 import type { Concepto, Local, Precio } from '../lib/tipos'
@@ -39,14 +39,18 @@ export function CabeceraFicha({ l, c, alPecar, alCerrar }: Pick<Props, 'l' | 'c'
   )
 }
 
+const NORMA = 'https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF'
+const CENSO = 'https://datos.madrid.es/dataset/200085-0-censo-locales'
+
 const quien = (p: Precio) =>
   p.origen === 'gente' ? (p.votos === 1 ? 'lo dice 1 persona' : `lo dicen ${p.votos} personas`) : p.origen === 'yo' ? 'lo dices tú' : ''
 
 export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alCompartir }: Props) {
   const ahora = c.ahora(l.lon)
   const hoy = Math.floor(ahora / 1440)
-  const noche = Math.floor(((ahora + 10080 - 360) % 10080) / 1440) // hasta las seis sigue siendo la noche de ayer
+  const noche = nocheDe(ahora)
   const e = estado(l.horario, ahora)
+  const cierra = tope(l.censo, noche)
   const frase = fraseEstado(e, hoy)
   const n = nivel(l)
   const b = bebida(l)
@@ -57,7 +61,8 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
   const tieneGuia = Object.values(precios).some((p) => p.origen === 'guia')
   return (
     <article className="ficha">
-      <p className={`estado ${e ? (e.abierto ? 'abierto' : 'cerrado') : ''}`}><b>{frase.largo}.</b> {frase.guasa}</p>
+      <p className={`estado ${e ? (e.abierto ? 'abierto' : 'cerrado') : ''}`}><b>{frase.largo}.</b> {!e && cierra ? `Hoy, hasta las ${cierra} como mucho.` : frase.guasa}</p>
+      {l.censo === 'cerrado' && <p className="aviso"><Icono n="aviso" /><span>En el <a href={CENSO} target="_blank" rel="noreferrer">censo de Madrid</a> consta cerrado. Asegúrate de que sigue vivo.</span></p>}
 
       <div className={`cuenta nivel${n}`}>
         <Coctel tipo={l.tipo} nivel={n} />
@@ -123,10 +128,14 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
         </>
       ) : (
         <p className="nota">
-          Nadie nos lo ha confirmado. {ciudad.provincia === 'Madrid' && (
-            <>En la Comunidad de Madrid, por norma, un bar de copas cierra como tarde a las 3:00 y una discoteca a las 5:30
-              (<a href="https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF" target="_blank" rel="noreferrer">BOCM</a>).</>
+          Nadie nos lo ha confirmado. {l.censo && l.censo !== 'cerrado' ? (
+            <>En el <a href={CENSO} target="_blank" rel="noreferrer">censo de Madrid</a> consta como {EN_CENSO[l.censo]},
+              que <a href={NORMA} target="_blank" rel="noreferrer">por norma</a> cierra como tarde a las {tope(l.censo)}</>
+          ) : ciudad.provincia === 'Madrid' && (
+            <>En la Comunidad de Madrid, <a href={NORMA} target="_blank" rel="noreferrer">por norma</a>, un bar de copas cierra
+              como tarde a las 03:00 y una discoteca a las 05:30</>
           )}
+          {ciudad.provincia === 'Madrid' && '. Media hora más los viernes, sábados y vísperas, y puede que otro poco en Nochevieja y fiestas.'}
         </p>
       )}
 

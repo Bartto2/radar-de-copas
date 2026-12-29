@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { leeHorario } from './horario'
-import { CONCEPTOS, MUSICAS, OFERTAS, TIPOS } from './tipos'
+import { CENSO, CONCEPTOS, MUSICAS, OFERTAS, TIPOS } from './tipos'
 import type { Ficha } from './tipos'
 
 /** Repasa los datos que se publican en public/datos. */
 const lee = (n: string) => JSON.parse(readFileSync(`public/datos/${n}.json`, 'utf8'))
 const madrid: any[][] = lee('madrid')
 const locales: any[][] = [...madrid, ...lee('resto')]
-const { zonas, ciudades, provincias, tipos } = lee('zonas')
+const { zonas, ciudades, provincias, tipos, censo } = lee('zonas')
 const fichas: Record<string, Ficha> = lee('fichas').fichas
 const porId = new Map(locales.map((l) => [l[0], l]))
 const malos = (f: (l: any[]) => boolean) => locales.filter((l) => !f(l)).slice(0, 5)
@@ -26,6 +26,11 @@ it('cada local tiene lo suyo y cae en España', () => {
   expect(malos((l) => !l[8] || URL.canParse(/^https?:/.test(l[8]) ? l[8] : `https://${l[8]}`))).toEqual([])
   expect(malos((l) => (l[12] ? leeHorario(l[12]).length > 0 && l[15] >= 2021 : !l[15]))).toEqual([]) // y de qué año es
   expect(malos((l) => [...(l[13] || [])].every((m) => MUSICAS.includes(m)) && [...(l[14] || [])].every((o) => OFERTAS.includes(o)))).toEqual([])
+})
+it('el censo solo habla de Madrid y de casi toda su noche', () => {
+  expect(censo.clases).toEqual(CENSO)
+  expect(malos((l) => !l[16] || (CENSO[l[16] - 1] && ciudades[zonas[l[5]][2]][0] === 'Madrid'))).toEqual([])
+  expect(madrid.filter((l) => l[16] && CENSO[l[16] - 1] !== 'cerrado').length).toBeGreaterThan(1000)
 })
 it('las zonas apuntan a ciudades y provincias que existen y todas tienen nombre', () => {
   expect(zonas.every((z: any[]) => z[0] && ciudades[z[2]])).toBe(true)

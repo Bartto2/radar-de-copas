@@ -121,6 +121,23 @@ const pruebas = {
     assert.equal(await p.locator('.tarjeta .abierto').count(), tarjetas)
   },
 
+  async 'sin horario confirmado, la ficha dice hasta cuándo como mucho'({ abre }) {
+    const p = await abre()
+    await busca(p, 'trashcan', /Trashcan/)
+    await p.getByText('Horario sin confirmar').first().waitFor()
+    await p.locator('.estado', { hasText: 'Hoy, hasta las 06:00 como mucho' }).waitFor() // noche del viernes
+    await p.locator('.asa').click()
+    const nota = p.locator('.ficha .nota', { hasText: 'consta como café espectáculo' })
+    assert.match(await nota.innerText(), /cierra como tarde a las 05:30\. Media hora más los viernes/)
+    assert.match(await nota.getByRole('link', { name: 'censo de Madrid' }).getAttribute('href'), /^https:\/\/datos\.madrid\.es\//)
+    await p.getByRole('button', { name: 'Cerrar la ficha' }).click()
+    await p.getByRole('button', { name: 'Borrar la búsqueda' }).click()
+    // Los que aguantan: discotecas del censo aunque no se sepa su horario, pero ningún bar de copas
+    await p.getByRole('button', { name: 'Hasta las 5' }).click()
+    await p.locator('.tarjeta').first().waitFor()
+    assert.equal(await p.locator('.tarjeta', { hasText: /hasta las 0[23]:/ }).count(), 0)
+  },
+
   async 'los barrios llevan a sus locales y se ordenan por precio'({ abre }) {
     const p = await abre('#/barrios')
     await p.getByRole('searchbox', { name: 'Buscar barrio' }).fill('justicia') // por su nombre oficial

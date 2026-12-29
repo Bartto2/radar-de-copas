@@ -1,4 +1,4 @@
-import { estado } from './horario'
+import { estado, trasnocha } from './horario'
 import { bebida, medio, tienePrecio } from './precio'
 import type { Local, Tipo } from './tipos'
 
@@ -7,17 +7,18 @@ export interface Filtros {
   musica: string[]
   ofrece: string[]
   abierto: boolean
+  tarde: boolean
   conPrecio: boolean
   copaMax: number | null
   entradaMax: number | null
 }
 
 export const SIN_FILTROS: Filtros = {
-  tipos: [], musica: [], ofrece: [], abierto: false, conPrecio: false, copaMax: null, entradaMax: null,
+  tipos: [], musica: [], ofrece: [], abierto: false, tarde: false, conPrecio: false, copaMax: null, entradaMax: null,
 }
 
 export const cuantos = (f: Filtros) =>
-  f.tipos.length + f.musica.length + f.ofrece.length + +f.abierto + +f.conPrecio + +(f.copaMax !== null) + +(f.entradaMax !== null)
+  f.tipos.length + f.musica.length + f.ofrece.length + +f.abierto + +f.tarde + +f.conPrecio + +(f.copaMax !== null) + +(f.entradaMax !== null)
 
 /** `ahora` recibe la longitud porque Canarias va una hora por detrás. */
 export function pasa(l: Local, f: Filtros, ahora: (lon: number) => number): boolean {
@@ -33,6 +34,7 @@ export function pasa(l: Local, f: Filtros, ahora: (lon: number) => number): bool
     const e = l.precios.entrada
     if (!e || e.rango[0] > f.entradaMax) return false
   }
+  if (f.tarde && !trasnocha(l)) return false
   if (f.abierto && !estado(l.horario, ahora(l.lon))?.abierto) return false
   return true
 }

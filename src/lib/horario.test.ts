@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fraseEstado } from './frases'
-import { DIAS, escribeHorario, estado, leeHorario, minutoSemana, tabla } from './horario'
+import { DIAS, escribeHorario, estado, leeHorario, minutoSemana, nocheDe, tabla, tope, trasnocha } from './horario'
 
 /** "Th 23:30" → minuto de la semana */
 const en = (t: string) => {
@@ -8,6 +8,32 @@ const en = (t: string) => {
   const [hh, mm] = h.split(':').map(Number)
   return DIAS.indexOf(d as never) * 1440 + hh * 60 + mm
 }
+
+describe('lo que dice la norma en Madrid', () => {
+  it('la madrugada es de la noche anterior', () => {
+    expect(nocheDe(en('Sa 05:59'))).toBe(4)
+    expect(nocheDe(en('Sa 06:00'))).toBe(5)
+    expect(nocheDe(en('Mo 02:00'))).toBe(6)
+  })
+  it('viernes y sábado, media hora más', () => {
+    expect(tope('discoteca', 3)).toBe('05:30')
+    expect(tope('discoteca', 4)).toBe('06:00')
+    expect(tope('copas', 5)).toBe('03:30')
+    expect(tope('copas', 6)).toBe('03:00')
+    expect(tope('bar')).toBe('02:00')
+    expect(tope('cerrado', 4)).toBeNull()
+    expect(tope(undefined, 4)).toBeNull()
+  })
+  it('trasnocha quien cierra a partir de las cinco, y su horario manda sobre la norma', () => {
+    expect(trasnocha({ horario: 'Fr,Sa 24:00-30:00' })).toBe(true)
+    expect(trasnocha({ horario: 'Th 23:00-05:30' })).toBe(true)
+    expect(trasnocha({ horario: 'Fr 20:00-03:30', censo: 'discoteca' })).toBe(false)
+    expect(trasnocha({ horario: 'Mo-Su 08:00-17:00' })).toBe(false)
+    expect(trasnocha({ censo: 'sala' })).toBe(true)
+    expect(trasnocha({ censo: 'copas' })).toBe(false)
+    expect(trasnocha({})).toBe(false)
+  })
+})
 
 describe('horario', () => {
   it('sigue abierto pasada la medianoche', () => {

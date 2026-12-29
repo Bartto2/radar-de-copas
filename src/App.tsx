@@ -349,7 +349,7 @@ function Noche({ todo }: { todo: Todo }) {
   } else if (pestana === 'yo') {
     pantalla = 'yo'
     cabecera = <Titulo t="Tú" s="Y tus circunstancias." />
-    cuerpo = <Yo u={u} nombre={(x) => porId.get(x)} abre={abre} avisa={avisa} total={todo.locales.length} consultado={todo.consultado} />
+    cuerpo = <Yo u={u} nombre={(x) => porId.get(x)} abre={abre} avisa={avisa} total={todo.locales.length} consultado={todo.consultado} censo={todo.lugares.censo} />
   } else {
     pantalla = `mapa${zona}`
     const n = lista.length
@@ -403,6 +403,7 @@ function Noche({ todo }: { todo: Todo }) {
         {conChips && (
           <div className="chips">
             <button className="ficha-opcion" aria-pressed={filtros.abierto} onClick={() => setFiltros({ ...filtros, abierto: !filtros.abierto })}>Abierto ahora</button>
+            <button className="ficha-opcion" aria-pressed={filtros.tarde} onClick={() => setFiltros({ ...filtros, tarde: !filtros.tarde })}>Hasta las 5</button>
             <button className="ficha-opcion" aria-pressed={filtros.conPrecio} onClick={() => setFiltros({ ...filtros, conPrecio: !filtros.conPrecio })}>Con precio</button>
             {TIPOS.map((t) => <button key={t} className="ficha-opcion" aria-pressed={filtros.tipos.includes(t)} onClick={() => alterna('tipos', t)}><Coctel tipo={t} nivel={0} />{TIPO[t].varios}</button>)}
             {MUSICA_RAPIDA.map((m) => <button key={m} className="ficha-opcion" aria-pressed={filtros.musica.includes(m)} onClick={() => alterna('musica', m)}>{etiqueta(m)}</button>)}

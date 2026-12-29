@@ -21,9 +21,10 @@ export function Filtros({ f, alCambiar, alCerrar, hay }: { f: F; alCambiar: (f: 
       <h3>Ahora mismo</h3>
       <div className="opciones">
         <button type="button" className="ficha-opcion" aria-pressed={f.abierto} onClick={() => pon({ abierto: !f.abierto })}>Abierto ahora</button>
+        <button type="button" className="ficha-opcion" aria-pressed={f.tarde} onClick={() => pon({ tarde: !f.tarde })}>Hasta las 5</button>
         <button type="button" className="ficha-opcion" aria-pressed={f.conPrecio} onClick={() => pon({ conPrecio: !f.conPrecio })}>Con precio</button>
       </div>
-      {(f.abierto || f.copaMax !== null || f.entradaMax !== null || f.musica.length > 0) && (
+      {(f.abierto || f.tarde || f.copaMax !== null || f.entradaMax !== null || f.musica.length > 0) && (
         <p className="nota">Solo salen los garitos de los que conocemos ese dato. Puede haber más.</p>
       )}
 

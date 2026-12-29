@@ -16,6 +16,10 @@ export const OFERTAS = [
   'cachimba', 'comida', 'comedia', 'espectáculo', 'piano', 'accesible',
 ] as const
 
+/** Qué es un local en el censo del Ayuntamiento de Madrid. */
+export const CENSO = ['discoteca', 'sala', 'espectaculo', 'copas', 'bar', 'cerrado'] as const
+export type Censo = (typeof CENSO)[number]
+
 export type Punto = [lon: number, lat: number]
 export type Rango = [min: number, max: number]
 
@@ -84,6 +88,7 @@ export interface Local {
   origenHorario?: Origen
   /** Año de la última edición en OpenStreetMap, si el horario sale de ahí. */
   anoHorario?: number
+  censo?: Censo
   musica: string[]
   ofrece: string[]
   aviso?: string

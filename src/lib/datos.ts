@@ -1,10 +1,10 @@
-import { CONCEPTOS, TIPOS } from './tipos'
+import { CENSO, CONCEPTOS, TIPOS } from './tipos'
 import type { Aporte, Ciudad, Ficha, Local, Precio, Resumen, Zona } from './tipos'
 
 type Fila = [
   id: string, nombre: string, tipo: number, lon: number, lat: number, zona: number, dir?: string | 0, cp?: string | 0,
   web?: string | 0, tel?: string | 0, ig?: string | 0, fb?: string | 0, horario?: string | 0, musica?: string[] | 0,
-  ofrece?: string[] | 0, anoHorario?: number,
+  ofrece?: string[] | 0, anoHorario?: number | 0, censo?: number,
 ]
 
 const baja = async <T>(nombre: string): Promise<T> => {
@@ -16,6 +16,8 @@ const baja = async <T>(nombre: string): Promise<T> => {
 export interface Lugares {
   ciudades: Ciudad[]
   zonas: Zona[]
+  /** Fecha del censo de Madrid. */
+  censo?: string
 }
 
 export async function bajaLugares(): Promise<Lugares> {
@@ -23,8 +25,10 @@ export async function bajaLugares(): Promise<Lugares> {
     provincias: string[]
     ciudades: [string, number][]
     zonas: [string, string | 0, number, 0 | 1, number, number][]
+    censo: { fecha: string } | null
   }>('zonas')
   return {
+    censo: d.censo?.fecha,
     ciudades: d.ciudades.map(([nombre, p], i) => ({ i, nombre, provincia: d.provincias[p] })),
     zonas: d.zonas.map(([nombre, oficial, ciudad, esBarrio, lon, lat], i) => ({
       i, nombre, oficial: oficial || undefined, ciudad, esBarrio: esBarrio === 1, punto: [lon, lat],
@@ -46,7 +50,7 @@ export async function bajaLocales(parte: 'madrid' | 'resto'): Promise<Local[]> {
     id: f[0], nombre: f[1], tipo: TIPOS[f[2]], lon: f[3], lat: f[4], zona: f[5], dir: f[6] || '', cp: f[7] || '',
     web: f[8] || undefined, tel: f[9] || undefined, ig: f[10] || undefined, fb: f[11] || undefined,
     horario: f[12] || undefined, origenHorario: f[12] ? 'osm' : undefined, anoHorario: f[15] || undefined,
-    musica: f[13] || [], ofrece: f[14] || [],
+    musica: f[13] || [], ofrece: f[14] || [], censo: f[16] ? CENSO[f[16] - 1] : undefined,
     precios: {}, fuentes: [],
   }))
 }

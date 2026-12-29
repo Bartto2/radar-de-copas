@@ -1,3 +1,5 @@
+import type { Censo, Local } from './tipos'
+
 /**
  * Horarios en el formato de OpenStreetMap, en su versión sencilla:
  *   "Th 23:00-05:30; Fr,Sa 23:00-06:00", "Mo-Su 24:00-30:00"
@@ -95,6 +97,20 @@ export function hora(min: number): string {
   const m = ((min % DIA) + DIA) % DIA
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
+
+/** El día de la semana al que pertenece la noche: hasta las seis sigue siendo la de ayer. */
+export const nocheDe = (ahora: number) => Math.floor(((ahora + SEMANA - 360) % SEMANA) / DIA)
+
+/** Hora a la que cierra como tarde cada clase de local en Madrid, por la Orden de 21 de abril de 2022. */
+const TOPE = { discoteca: 330, sala: 330, espectaculo: 330, copas: 180, bar: 120 }
+export function tope(censo: Censo | undefined, noche = 0): string | null {
+  if (!censo || censo === 'cerrado') return null
+  return hora(TOPE[censo] + (noche === 4 || noche === 5 ? 30 : 0)) // viernes y sábado, media hora más
+}
+
+/** Si alguna noche aguanta hasta las cinco o, sin saber su horario, si puede hacerlo. */
+export const trasnocha = ({ horario, censo }: Pick<Local, 'horario' | 'censo'>) =>
+  horario ? leeHorario(horario).some((t) => t.fin >= DIA + 300) : tope(censo) === '05:30'
 
 /** Horas de cada día, de lunes a domingo: ["", "", "23:00 – 05:30", …] */
 export function tabla(texto: string): string[] {

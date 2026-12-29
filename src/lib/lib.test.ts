@@ -106,6 +106,10 @@ describe('filtros', () => {
   it('lo que no se sabe no pasa', () => {
     for (const f of [{ copaMax: 20 }, { entradaMax: 40 }, { abierto: true }, { conPrecio: true }]) expect(con(f, local())).toBe(false)
   })
+  it('los que aguantan hasta tarde', () => {
+    expect(con({ tarde: true }, local({ censo: 'discoteca' }))).toBe(true)
+    expect(con({ tarde: true }, local({ censo: 'copas' }))).toBe(false)
+  })
   it('cuenta los puestos', () => expect(cuantos({ ...SIN_FILTROS, tipos: ['pub'], abierto: true, copaMax: 0 })).toBe(3))
   it('busca sin tildes y prefiere el principio', () => {
     expect(parecido('La Vía Láctea', norma('VIA'))).toBe(2)

@@ -1,7 +1,7 @@
 import type { Estado } from './horario'
 import { DIAS_LARGOS } from './horario'
 import type { Nivel } from './precio'
-import type { Concepto, Tipo } from './tipos'
+import type { Censo, Concepto, Tipo } from './tipos'
 
 export const TIPO: Record<Tipo, { uno: string; varios: string }> = {
   discoteca: { uno: 'Discoteca', varios: 'Discotecas' },
@@ -9,6 +9,10 @@ export const TIPO: Record<Tipo, { uno: string; varios: string }> = {
   cocteleria: { uno: 'Coctelería', varios: 'Coctelerías' },
   directo: { uno: 'Sala con directo', varios: 'Música en directo' },
   karaoke: { uno: 'Karaoke', varios: 'Karaokes' },
+}
+
+export const EN_CENSO: Record<Exclude<Censo, 'cerrado'>, string> = {
+  discoteca: 'discoteca', sala: 'sala de fiestas', espectaculo: 'café espectáculo', copas: 'bar de copas', bar: 'bar o restaurante',
 }
 
 export const CONCEPTO: Record<Concepto, string> = {

@@ -42,9 +42,12 @@ Un usuario solo ve y cambia lo suyo; un admin puede además ver y retirar los ch
 |---|---|---|
 | Locales | [Overture Maps](https://overturemaps.org) | CDLA Permissive 2.0 |
 | Horarios y locales que faltaban | [OpenStreetMap](https://www.openstreetmap.org/copyright), con el año de la última edición de cada horario | ODbL |
+| Qué es cada local de Madrid ciudad y si consta cerrado | [Censo de locales](https://datos.madrid.es/dataset/200085-0-censo-locales) del Ayuntamiento | CC BY 4.0 |
 | Barrios | Overture Maps, a partir de OpenStreetMap | ODbL |
 | Calles del mapa | [OpenFreeMap](https://openfreemap.org) | ODbL |
 | Precios, horarios y taquillas | `datos/fichas.json`, a mano, con la web de la que sale cada uno | |
+
+Si no se sabe el horario de un local de Madrid, la ficha dice a qué hora tiene que cerrar como tarde, según lo que es en el censo y la [Orden de 21 de abril de 2022](https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF).
 
 Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licencia ODbL. Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, el vaso sale vacío: no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
 
@@ -53,11 +56,12 @@ Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licenci
 **Regenerar `public/datos/`** (hace falta Python 3):
 
 ```sh
-pip install pyarrow numpy shapely
+pip install pyarrow numpy shapely pyproj
 python3 scripts/descargar_overture.py sitios.parquet
 python3 scripts/descargar_barrios.py barrios.parquet
 python3 scripts/descargar_osm.py osm.json                               # si no contesta, con --copia
-python3 scripts/generar_locales.py sitios.parquet barrios.parquet osm.json
+python3 scripts/descargar_censo.py censo.json
+python3 scripts/generar_locales.py sitios.parquet barrios.parquet osm.json censo.json
 ```
 
 ## Pruebas
