@@ -10,6 +10,7 @@ import type { Placa } from './placa'
 import { bebida, corto, euros, gasto, nivel } from './precio'
 import { enlaceRuta, largo, minutosAPie, ordenaCerca } from './ruta'
 import type { Aporte, Local, Resumen } from './tipos'
+import { CENTRO, vistaInicial } from './vista'
 
 const local = (x: Partial<Local> = {}): Local => ({
   id: 'aaaaaaaaaaaa', nombre: 'La Prueba', tipo: 'discoteca', lon: -3.7, lat: 40.42, zona: 0, dir: 'Calle Falsa, 1', cp: '28004',
@@ -93,6 +94,7 @@ describe('filtros', () => {
     expect(con({ entradaMax: 5 })).toBe(false)
     expect(con({ abierto: true })).toBe(true)
     expect(con({ abierto: true, copaMax: 9, conPrecio: true })).toBe(true)
+    expect(con({ copaMax: 20 }, local({ precios: { cerveza: guia(3) } }))).toBe(false) // una caña no es una copa
   })
   it('lo que no se sabe no pasa', () => {
     for (const f of [{ copaMax: 20 }, { entradaMax: 40 }, { abierto: true }, { conPrecio: true }]) expect(con(f, local())).toBe(false)
@@ -102,7 +104,7 @@ describe('filtros', () => {
     expect(parecido('La Vía Láctea', norma('VIA'))).toBe(2)
     expect(parecido('Vía Láctea', norma('via l'))).toBe(3)
     expect(parecido('Octavia', norma('via'))).toBe(1)
-    expect(parecido('Malasaña', norma('malasana'))).toBe(3)
+    expect(parecido('Malasaña', norma('malasana'))).toBe(4)
     expect(parecido('Penta', norma('x'))).toBe(0)
   })
 })
@@ -174,4 +176,14 @@ it('la clave del marcador va y vuelve', () => {
   const p: Placa = { tipo: 'directo', nivel: 3, entrada: '10-15€', copa: '', abierto: true }
   expect(leePlaca(clavePlaca(p))).toEqual(p)
   expect(leePlaca('otra-cosa')).toBeNull()
+})
+
+it('lo que se ve al arrancar rodea el centro de Madrid', () => {
+  const [oeste, sur, este, norte] = vistaInicial(390, 844, { arriba: 118, abajo: 132, izquierda: 0 })
+  expect(CENTRO[0] - oeste).toBeCloseTo(este - CENTRO[0], 6)
+  expect((este - oeste) * 111.32 * Math.cos((40.42 * Math.PI) / 180)).toBeCloseTo(2.65, 1) // kilómetros de lado a lado
+  expect((norte - sur) * 111.2).toBeCloseTo((2.65 * (844 - 118 - 132)) / 390, 1)
+  expect(sur).toBeLessThan(CENTRO[1])
+  // En un ordenador, el panel tapa la izquierda
+  expect(vistaInicial(1280, 800, { arriba: 128, abajo: 20, izquierda: 496 })[0]).toBeGreaterThan(vistaInicial(1280, 800, { arriba: 128, abajo: 20, izquierda: 0 })[0])
 })

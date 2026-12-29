@@ -1,0 +1,70 @@
+# 🍸 Radar de Copas
+
+Las discotecas, pubs, coctelerías, salas de conciertos y karaokes de España en un mapa de neón, pensado para el móvil. Cada local lleva su cóctel con el precio de la **entrada** y el de la **copa**; cuanto más lleno y más rojo, más duele.
+
+- **Mapa por barrios**: 21.000 locales; todo Madrid, con sus barrios por el nombre de la noche (Malasaña, Chueca, Huertas…).
+- **Filtros** por tipo, música, precio de la copa y de la entrada, abierto ahora y lo que ofrece el local.
+- **Ficha** con precios, horario, música, enlace para **comprar entradas** y botón a su ficha de **Google Maps**.
+- **Rutas**: las montas, se ordenan para andar menos, dicen lo que cuestan y se comparten con un enlace.
+- **Pecados** (favoritos) y **chivatazos**: cualquiera cuenta lo que le han cobrado.
+- **Cuentas** con Google, Apple o correo, y rol de usuario o de admin.
+
+## Arrancar
+
+```sh
+npm install
+npm run dev       # http://localhost:5173
+npm run build     # deja la web en dist/, lista para cualquier hosting estático
+```
+
+Funciona sin configurar nada: los favoritos y las rutas se guardan en cada móvil. Para que haya usuarios, falta lo siguiente.
+
+## Activar las cuentas
+
+1. Crea un proyecto en [Supabase](https://supabase.com) y ejecuta `supabase/migrations/0001_inicial.sql` en su editor SQL.
+2. En *Authentication → URL Configuration*, pon la dirección de la app como *Site URL* y en *Redirect URLs*.
+3. En *Authentication → Providers*, activa las formas de entrar:
+   - **Google**: credenciales OAuth de Google Cloud, con `https://<proyecto>.supabase.co/auth/v1/callback` como URI de redirección.
+   - **Apple**: hace falta una cuenta de desarrollador de Apple (de pago).
+   - **Correo**: manda un enlace para entrar. Para abrirlo al público, configura un SMTP propio.
+4. Copia `.env.example` a `.env` y rellena la dirección, la clave **pública** y `VITE_ACCESOS`. Vuelve a hacer el build.
+5. Para hacer admin a alguien que ya haya entrado, en el editor SQL:
+
+   ```sql
+   update public.perfiles set rol = 'admin' where id = (select id from auth.users where email = 'tu@correo.com');
+   ```
+
+Un usuario solo ve y cambia lo suyo; un admin puede además ver y retirar los chivatazos. Lo impone la base de datos (RLS), no la app. Lo que cuenta la gente sale resumido y sin nombres: la mediana de cada precio y cuántos lo dicen, del último año.
+
+## Los datos
+
+| Qué | De dónde sale | Licencia |
+|---|---|---|
+| Locales | [Overture Maps](https://overturemaps.org) | CDLA Permissive 2.0 |
+| Barrios | Overture Maps, a partir de [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
+| Calles del mapa | [OpenFreeMap](https://openfreemap.org) | ODbL |
+| Precios, horarios y taquillas | `datos/fichas.json`, a mano, con la web de la que sale cada uno | |
+
+Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, el vaso sale vacío: no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
+
+**Añadir o corregir un local con precio**: se edita `datos/fichas.json`. `busca` es una expresión regular sobre el nombre en minúsculas y sin tildes, y `cp`, el principio del código postal. Los locales que faltan en el mapa se añaden en `datos/extras.json`, y las rutas de la casa, en `datos/rutas.json`.
+
+**Regenerar `public/datos/`** (hace falta Python 3):
+
+```sh
+pip install pyarrow numpy shapely
+python3 scripts/descargar_overture.py sitios.parquet
+python3 scripts/descargar_barrios.py barrios.parquet
+python3 scripts/descargar_osm.py osm.json                               # opcional: horarios y locales que faltan
+python3 scripts/generar_locales.py sitios.parquet barrios.parquet osm.json
+```
+
+## Pruebas
+
+```sh
+npm test            # lógica y datos publicados
+npm run test:bd     # tablas y permisos, en un Postgres de usar y tirar (necesita PostgreSQL instalado)
+npm run test:web    # la app entera en un móvil simulado, con un Supabase de mentira
+```
+
+La última necesita Playwright: `npm i --no-save playwright && npx playwright install chromium`.

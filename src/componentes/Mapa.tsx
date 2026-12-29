@@ -11,12 +11,10 @@ import { estado } from '../lib/horario'
 import { clavePlaca, leePlaca, pintaParada, pintaPlaca } from '../lib/placa'
 import { bebida, corto, nivel } from '../lib/precio'
 import type { Local, Punto } from '../lib/tipos'
+import { CENTRO, ZOOM } from '../lib/vista'
+import type { Hueco, Vista } from '../lib/vista'
 
 setWorkerUrl(new URL(workerUrl, document.baseURI).href)
-
-/** Oeste, sur, este y norte de lo que se ve entre el buscador y la hoja. */
-export type Vista = [oeste: number, sur: number, este: number, norte: number, zoom: number]
-export interface Hueco { arriba: number; abajo: number; izquierda: number }
 
 export interface MandoMapa {
   ve(l: Local): void
@@ -151,7 +149,7 @@ export default function Mapa(p: Props) {
 
   useEffect(() => {
     const m = new MapaGL({
-      container: caja.current!, style: estilo, center: [-3.7033, 40.4208], zoom: 13.1, minZoom: 4, maxZoom: 18.5,
+      container: caja.current!, style: estilo, center: CENTRO, zoom: ZOOM, minZoom: 4, maxZoom: 18.5,
       maxBounds: [[-24, 24], [11, 47]], dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false, fadeDuration: 150,
     })
     mapa.current = m

@@ -10,7 +10,7 @@ import { Icono } from './componentes/Iconos'
 import type { NombreIcono } from './componentes/Iconos'
 import { Lista } from './componentes/Lista'
 import type { Contexto } from './componentes/Lista'
-import type { MandoMapa, Vista } from './componentes/Mapa'
+import type { MandoMapa } from './componentes/Mapa'
 import { Vacio } from './componentes/Piezas'
 import { Portero } from './componentes/Portero'
 import { Ruleta } from './componentes/Ruleta'
@@ -29,6 +29,8 @@ import { metros } from './lib/ruta'
 import { TIPOS } from './lib/tipos'
 import type { Local, Punto, Resumen, Ruta } from './lib/tipos'
 import { useUsuario } from './lib/usuario'
+import { vistaInicial } from './lib/vista'
+import type { Hueco, Vista } from './lib/vista'
 
 const Mapa = lazy(() => import('./componentes/Mapa'))
 
@@ -39,6 +41,13 @@ const MUSICA_RAPIDA = ['reguetón', 'comercial', 'techno', 'house', 'rock', 'ind
 const PASE = 'radar-de-copas:18'
 const NAV = 60
 const MADRID = 0
+
+/** Lo que queda de mapa a la vista. */
+function huecoDe(ancho: boolean, conChips: boolean, altura: Altura): Hueco {
+  if (ancho) return { arriba: 128, abajo: 20, izquierda: 496 }
+  const arriba = conChips ? 118 : 66
+  return { arriba, abajo: NAV + asoma(altura === 'alta' ? 'media' : altura, innerHeight - arriba - NAV), izquierda: 0 }
+}
 
 export default function App() {
   const { todo, error, reintenta } = useTodo()
@@ -78,7 +87,7 @@ function Noche({ todo }: { todo: Todo }) {
   const [busca, setBusca] = useState('')
   const [zona, setZona] = useState<number | null>(null)
   const [ciudad, setCiudad] = useState(MADRID)
-  const [vista, setVista] = useState<Vista | null>(null)
+  const [vista, setVista] = useState<Vista>(() => vistaInicial(innerWidth, innerHeight, huecoDe(ancho, true, 'baja')))
   const [yo, setYo] = useState<Punto | null>(null)
   const [orden, setOrden] = useState<Orden>('fama')
   const [altura, setAltura] = useState<Altura>('baja')
@@ -121,7 +130,7 @@ function Noche({ todo }: { todo: Todo }) {
   }, [fondo, idFondo, idsFondo, rutas])
   const paradas = useMemo(() => (ruta ? deIds(ruta.paradas) : null), [ruta, deIds])
   const pestana = fondo === 'r' ? 'rutas' : fondo
-  const abre = useCallback((x: string) => { setBusca(''); ir(`/g/${x}`, location.hash.startsWith('#/g/')) }, [ir])
+  const abre = useCallback((x: string) => ir(`/g/${x}`, location.hash.startsWith('#/g/')), [ir])
   const cierra = useCallback(() => atras('/'), [atras])
 
   // ---- Mapa y lista
@@ -135,16 +144,21 @@ function Noche({ todo }: { todo: Todo }) {
   const hallado = useMemo(() => {
     if (q.length < 2) return null
     const de = <T,>(xs: T[], texto: (x: T) => string, max: number) =>
-      xs.map((x) => ({ x, p: parecido(texto(x), q) })).filter((r) => r.p).sort((a, b) => b.p - a.p).slice(0, max).map((r) => r.x)
+      xs.map((x) => ({ x, p: parecido(texto(x), q) })).filter((r) => r.p).sort((a, b) => b.p - a.p).slice(0, max)
+    const barrios = de(lugares.zonas.filter((z) => z.esBarrio), (z) => `${z.nombre} ${z.oficial ?? ''}`.trim(), 5)
+    const ciudades = de(lugares.ciudades, (c) => c.nombre, 4)
     return {
-      zonas: de(lugares.zonas.filter((z) => z.esBarrio), (z) => `${z.nombre} ${z.oficial ?? ''}`, 5),
-      ciudades: de(lugares.ciudades, (c) => c.nombre, 4),
-      locales: de(locales, (l) => l.nombre, 60),
+      sitios: [
+        ...barrios.map(({ x, p }) => ({ p, i: x.i, barrio: true, nombre: x.nombre, de: lugares.ciudades[x.ciudad].nombre })),
+        ...ciudades.map(({ x, p }) => ({ p, i: x.i, barrio: false, nombre: x.nombre, de: x.nombre === x.provincia ? 'Ciudad' : x.provincia })),
+      ].sort((a, b) => b.p - a.p),
+      locales: de(locales, (l) => l.nombre, 60).map((r) => r.x),
     }
   }, [q, locales, lugares])
   const lista = useMemo(() => {
-    const dentro = zona !== null ? visibles.filter((l) => l.zona === zona)
-      : vista ? visibles.filter((l) => l.lon >= vista[0] && l.lat >= vista[1] && l.lon <= vista[2] && l.lat <= vista[3]) : []
+    const dentro = visibles.filter(
+      zona !== null ? (l) => l.zona === zona : (l) => l.lon >= vista[0] && l.lat >= vista[1] && l.lon <= vista[2] && l.lat <= vista[3],
+    )
     if (orden === 'barato') {
       return dentro.filter(tienePrecio).sort((a, b) => gasto(a)! - gasto(b)!).concat(dentro.filter((l) => !tienePrecio(l)))
     }
@@ -155,25 +169,31 @@ function Noche({ todo }: { todo: Todo }) {
 
   // ---- Dónde está el hueco del mapa
   const conChips = pestana === '' && !elegido
-  const hueco = useCallback(() => {
-    if (ancho) return { arriba: 128, abajo: 20, izquierda: 496 }
-    const tope = conChips ? 118 : 66
-    const alto = innerHeight - tope - NAV
-    return { arriba: tope, abajo: NAV + asoma(altura === 'alta' ? 'media' : altura, alto), izquierda: 0 }
-  }, [ancho, altura, conChips])
-  const huecoYa = useRef(hueco)
-  huecoYa.current = hueco
+  const hueco = useRef(() => huecoDe(ancho, conChips, altura))
+  hueco.current = () => huecoDe(ancho, conChips, altura)
 
-  // El mapa llega después que la lista: lo que se le pida antes se guarda para cuando esté
-  const [mapaListo, setMapaListo] = useState(false)
-  const ponMando = useCallback((m: MandoMapa | null) => { mando.current = m; setMapaListo(Boolean(m)) }, [])
+  // Al mapa se le pide lo último que haga falta, con la hoja ya en su sitio. Si aún no ha bajado, se queda apuntado
+  const pedido = useRef<((m: MandoMapa) => void) | null>(null)
+  const alMapa = useCallback((f: (m: MandoMapa) => void) => {
+    pedido.current = f
+    setTimeout(() => {
+      if (!mando.current || pedido.current !== f) return
+      pedido.current = null
+      f(mando.current)
+    }, 30)
+  }, [])
+  const ponMando = useCallback((m: MandoMapa | null) => {
+    mando.current = m
+    if (m && pedido.current) alMapa(pedido.current)
+  }, [alMapa])
 
   // Cada pantalla abre la hoja a su altura; al cerrar una ficha vuelve a la que tenía
+  const antes = useRef<Altura | null>(null)
   useEffect(() => {
+    antes.current = null
     setAltura(pestana === '' ? (zona === null ? 'baja' : 'media') : pestana === 'barrios' || pestana === 'yo' ? 'alta' : 'media')
   }, [pestana])
   const abierto = elegido?.id
-  const antes = useRef<Altura | null>(null)
   useEffect(() => {
     if (abierto) {
       antes.current ??= altura
@@ -183,37 +203,32 @@ function Noche({ todo }: { todo: Todo }) {
       antes.current = null
     }
   }, [abierto])
-  useEffect(() => {
-    if (!abierto || !mapaListo) return
-    const t = setTimeout(() => mando.current?.ve(porId.get(abierto)!), 30) // con la hoja ya en su sitio
-    return () => clearTimeout(t)
-  }, [abierto, mapaListo])
+  useEffect(() => { if (abierto) alMapa((m) => m.ve(porId.get(abierto)!)) }, [abierto])
 
   const claveRuta = ruta ? ruta.id || idsFondo : ''
   useEffect(() => {
-    if (!mapaListo || !paradas?.length || abierto) return
-    const t = setTimeout(() => mando.current?.encuadra(paradas.map((l) => [l.lon, l.lat]), 16, 74), 30)
-    return () => clearTimeout(t)
-  }, [claveRuta, paradas?.length, mapaListo, abierto])
+    if (paradas?.length && !abierto) alMapa((m) => m.encuadra(paradas.map((l) => [l.lon, l.lat]), 16, 74))
+  }, [claveRuta, paradas?.length, abierto])
 
   const vaZona = useCallback((i: number) => {
     setZona(i)
     setBusca('')
     ir('/')
     setAltura('media')
-    setTimeout(() => {
+    alMapa((m) => {
       const poligono = todo.barrios.features.find((f) => f.id === i)
       const puntos = poligono ? (poligono.geometry as GeoJSON.Polygon).coordinates.flat(poligono.geometry.type === 'Polygon' ? 1 : 2) as Punto[]
         : todo.locales.filter((l) => l.zona === i).map((l): Punto => [l.lon, l.lat])
-      mando.current?.encuadra(puntos.length ? puntos : [lugares.zonas[i].punto], 15.5)
-    }, 30)
-  }, [ir, todo, lugares])
+      m.encuadra(puntos.length ? puntos : [lugares.zonas[i].punto], 15.5)
+    })
+  }, [ir, todo, lugares, alMapa])
   const vaCiudad = useCallback((i: number) => {
     setZona(null)
     setBusca('')
     ir('/')
-    setTimeout(() => mando.current?.encuadra(lugares.zonas.filter((z) => z.ciudad === i).map((z) => z.punto), 13.4), 30)
-  }, [ir, lugares])
+    setAltura('baja')
+    alMapa((m) => m.encuadra(lugares.zonas.filter((z) => z.ciudad === i).map((z) => z.punto), 13.4))
+  }, [ir, lugares, alMapa])
 
   const dondeEstoy = () => {
     if (!navigator.geolocation) return avisa('Este móvil no sabe ni dónde está.')
@@ -223,7 +238,7 @@ function Noche({ todo }: { todo: Todo }) {
         setYo(aqui)
         setZona(null)
         setOrden('cerca')
-        mando.current?.encuadra([aqui], 15.5)
+        alMapa((m) => m.encuadra([aqui], 15.5))
       },
       () => avisa('Sin permiso de ubicación no te podemos llevar a casa.'),
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
@@ -279,14 +294,17 @@ function Noche({ todo }: { todo: Todo }) {
   } else if (buscando) {
     pantalla = `busca${q}`
     const n = hallado.locales.length
-    cabecera = <Titulo t={n || hallado.zonas.length || hallado.ciudades.length ? `«${busca.trim()}»` : VACIO.busca.titulo} s={n ? `${n === 60 ? 'Más de 60' : n} garitos con ese nombre` : 'Ningún garito con ese nombre'} />
+    cabecera = <Titulo t={n || hallado.sitios.length ? `«${busca.trim()}»` : VACIO.busca.titulo} s={n ? `${n === 60 ? 'Más de 60' : n} garitos con ese nombre` : 'Ningún garito con ese nombre'} />
     cuerpo = (
       <>
         <ul className="sitios">
-          {hallado.zonas.map((x) => <li key={`z${x.i}`}><button onClick={() => vaZona(x.i)}><Icono n="barrios" /><b>{x.nombre}</b><small>{lugares.ciudades[x.ciudad].nombre}</small></button></li>)}
-          {hallado.ciudades.map((x) => <li key={`c${x.i}`}><button onClick={() => vaCiudad(x.i)}><Icono n="mapa" /><b>{x.nombre}</b><small>{x.nombre === x.provincia ? 'Ciudad' : x.provincia}</small></button></li>)}
+          {hallado.sitios.map((x) => (
+            <li key={`${x.barrio}${x.i}`}>
+              <button onClick={() => (x.barrio ? vaZona : vaCiudad)(x.i)}><Icono n={x.barrio ? 'barrios' : 'mapa'} /><b>{x.nombre}</b><small>{x.de}</small></button>
+            </li>
+          ))}
         </ul>
-        <Lista key={q} locales={hallado.locales} c={c} vacio={!hallado.zonas.length && !hallado.ciudades.length ? <Vacio {...VACIO.busca} /> : null} />
+        <Lista key={q} locales={hallado.locales} c={c} vacio={hallado.sitios.length ? null : <Vacio {...VACIO.busca} />} />
         {!entero && <p className="nota centro">Aún están llegando los garitos de fuera de Madrid…</p>}
       </>
     )
@@ -367,7 +385,7 @@ function Noche({ todo }: { todo: Todo }) {
       <Suspense fallback={<div className="mapa" />}>
         <Mapa
           mando={ponMando} locales={enMapa} lugares={lugares} barrios={todo.barrios} elegido={elegido} zona={zona} ruta={paradas} yo={yo} ahora={ahora}
-          hueco={() => huecoYa.current()} alLocal={abre} alZona={vaZona} alCiudad={vaCiudad} alMover={setVista}
+          hueco={() => hueco.current()} alLocal={abre} alZona={vaZona} alCiudad={vaCiudad} alMover={setVista}
         />
       </Suspense>
 

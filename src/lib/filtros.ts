@@ -27,7 +27,7 @@ export function pasa(l: Local, f: Filtros, ahora: (lon: number) => number): bool
   if (f.conPrecio && !tienePrecio(l)) return false
   if (f.copaMax !== null) {
     const b = bebida(l)
-    if (!b || medio(b.precio) > f.copaMax) return false
+    if (!b || b.concepto === 'cerveza' || medio(b.precio) > f.copaMax) return false
   }
   if (f.entradaMax !== null) {
     const e = l.precios.entrada
@@ -39,9 +39,9 @@ export function pasa(l: Local, f: Filtros, ahora: (lon: number) => number): bool
 
 export const norma = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-/** 3 empieza igual · 2 empieza una palabra · 1 lo contiene · 0 nada */
+/** 4 es lo mismo · 3 empieza igual · 2 empieza una palabra · 1 lo contiene · 0 nada */
 export function parecido(texto: string, busca: string): number {
   const t = norma(texto)
   const i = t.indexOf(busca)
-  return i < 0 ? 0 : i === 0 ? 3 : /[^\p{L}\p{N}]/u.test(t[i - 1]) ? 2 : 1
+  return i < 0 ? 0 : t === busca ? 4 : i === 0 ? 3 : /[^\p{L}\p{N}]/u.test(t[i - 1]) ? 2 : 1
 }
