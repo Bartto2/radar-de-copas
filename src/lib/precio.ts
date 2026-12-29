@@ -1,3 +1,4 @@
+import { metros } from './ruta'
 import type { Concepto, Local, Precio, Rango } from './tipos'
 
 /** 0 sin precio · 1 barata · 2 normal · 3 pica · 4 duele */
@@ -43,13 +44,13 @@ export function gasto(l: Local): number | null {
 }
 
 /**
- * Lo que suelen cobrar los sitios del mismo tipo de los que sí se sabe: la mitad de en medio, en su provincia o, si son pocos,
- * en todo lo cargado. Del primer concepto que se pueda. Es una pista: ni se filtra ni se ordena por ella.
+ * Lo que suelen cobrar los sitios del mismo tipo de los que sí se sabe: la mitad de en medio, a menos de 10 km o, si son pocos,
+ * en todo lo cargado (`cerca` dice cuál: el centro de Madrid no vale de referencia para Alcalá). Del primer concepto que se pueda. Es una pista: ni se filtra ni se ordena por ella.
  */
 export function loNormal(l: Local, conceptos: Concepto[], todos: Local[]): { concepto: Concepto; rango: Rango; cerca: boolean } | null {
   const parecidos = todos.filter((v) => v.tipo === l.tipo)
   for (const cerca of [true, false]) for (const concepto of conceptos) {
-    const xs = parecidos.flatMap((v) => (v.precios[concepto] && (!cerca || v.id.slice(0, 2) === l.id.slice(0, 2)) ? [medio(v.precios[concepto])] : [])).sort((a, b) => a - b)
+    const xs = parecidos.flatMap((v) => (v.precios[concepto] && (!cerca || metros([v.lon, v.lat], [l.lon, l.lat]) < 10_000) ? [medio(v.precios[concepto])] : [])).sort((a, b) => a - b)
     const en = (parte: number) => (xs.length - 1) * parte
     if (xs.length >= 4) return { concepto, cerca, rango: [Math.round(xs[Math.floor(en(0.25))]), Math.round(xs[Math.ceil(en(0.75))])] }
   }

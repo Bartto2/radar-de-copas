@@ -1,4 +1,4 @@
-import type { Censo, Local } from './tipos'
+import type { Local } from './tipos'
 
 /**
  * Horarios en el formato de OpenStreetMap, en su versión sencilla:
@@ -103,24 +103,56 @@ export const nocheDe = (ahora: number) => Math.floor(((ahora + SEMANA - 360) % S
 
 /** Hora a la que cierra como tarde cada clase de local en Madrid, por la Orden de 21 de abril de 2022. */
 const TOPE = { discoteca: 330, sala: 330, espectaculo: 330, copas: 180, bar: 120 }
-const limite = (censo: keyof typeof TOPE, noche: number) => TOPE[censo] + (noche === 4 || noche === 5 ? 30 : 0) // viernes y sábado, media hora más
-export function tope(censo: Censo | undefined, noche = 0): string | null {
-  return !censo || censo === 'cerrado' || censo === 'baja' ? null : hora(limite(censo, noche))
+const finde = (noche: number) => +(noche === 4 || noche === 5)
+
+/** Hasta cuándo pueden abrir en cada comunidad, en minutos: a diario, y viernes, sábados y vísperas. */
+export interface Norma {
+  donde: string
+  copas: [number, number]
+  discoteca: [number, number]
+  url: string
+}
+// shortcut: solo las comunidades cuya norma se ha podido leer, y sin lo que alargan en verano; completar cuando se lean las demás
+const NORMAS: [provincias: string, norma: Norma][] = [
+  ['28', { donde: 'la Comunidad de Madrid', copas: [180, 210], discoteca: [330, 360], url: 'https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF' }],
+  ['04 11 14 18 21 23 29 41', { donde: 'Andalucía', copas: [180, 240], discoteca: [360, 420], url: 'https://www.iberley.es/legislacion/decreto-155-2018-31-jul-c-andalucia-catalogo-espectaculos-publicos-actividades-recreativas-establecimientos-publicos-modalidades-regimen-apertura-instalacion-horarios-apertura-cierre-25980294' }],
+  ['08 17 25 43', { donde: 'Cataluña', copas: [150, 180], discoteca: [300, 360], url: 'https://noticias.juridicas.com/base_datos/CCAA/ca-o358-2011-int.html' }],
+  ['03 12 46', { donde: 'la Comunitat Valenciana', copas: [240, 240], discoteca: [450, 450], url: 'https://dogv.gva.es/datos/2025/12/22/pdf/2025_48041_es.pdf' }],
+  ['22 44 50', { donde: 'Aragón', copas: [210, 270], discoteca: [330, 390], url: 'https://zaragoza.es/sede/servicio/normativa/1582' }],
+  ['05 09 24 34 37 40 42 47 49', { donde: 'Castilla y León', copas: [270, 270], discoteca: [270, 390], url: 'https://www.elespanol.com/castilla-y-leon/economia/empresas/20250708/castilla-leon-estrena-dias-nuevos-horarios-bares-ferias-discotecas-verbenas-consulta-novedades/1003743838256_0.html' }],
+  ['15 27 32 36', { donde: 'Galicia', copas: [240, 270], discoteca: [360, 390], url: 'https://www.xunta.gal/dog/Publicados/2020/20201030/AnuncioG0595-261020-0004_es.html' }],
+  ['01 20 48', { donde: 'el País Vasco', copas: [150, 240], discoteca: [270, 360], url: 'https://www.keda.social/planes/bilbao/donde-salir' }],
+  ['33', { donde: 'Asturias', copas: [210, 330], discoteca: [300, 450], url: 'https://noticias.juridicas.com/base_datos/CCAA/as-d90-2004.html' }],
+  ['35 38', { donde: 'Canarias', copas: [210, 240], discoteca: [360, 360], url: 'https://www.gobiernodecanarias.org/boc/2013/156/001.html' }],
+  ['30', { donde: 'la Región de Murcia', copas: [210, 240], discoteca: [390, 420], url: 'https://www.borm.es/services/anuncio/557437/pdf' }],
+]
+const DE_PROVINCIA = new Map(NORMAS.flatMap(([provincias, norma]) => provincias.split(' ').map((p) => [p, norma] as const)))
+/** La de la comunidad en la que está el local, si se conoce. */
+export const normaDe = (id: string) => DE_PROVINCIA.get(id.slice(0, 2))
+
+type Suyo = Pick<Local, 'id' | 'tipo' | 'horario' | 'censo'>
+
+/** A qué hora cierra como tarde esa noche. Fuera del censo solo se dice de las discotecas: lo que el mapa llama pub puede ser otra cosa para la norma. */
+export function tope({ id, tipo, censo }: Suyo, noche = 0): string | null {
+  if (censo) return censo === 'cerrado' || censo === 'baja' ? null : hora(TOPE[censo] + 30 * finde(noche))
+  const norma = tipo === 'discoteca' && normaDe(id)
+  return norma ? hora(norma.discoteca[finde(noche)]) : null
 }
 
-/** Sin saber su horario, si a esta hora podría estar abierto: de mediodía a cuando cierra como tarde o, si no se sabe, a las seis. */
-export function podria({ horario, censo }: Pick<Local, 'horario' | 'censo'>, ahora: number): boolean {
+/** Sin saber su horario, si a esta hora podría estar abierto: de mediodía a cuando suele tener que cerrar o, si no se sabe, a las seis. */
+export function podria({ id, tipo, horario, censo }: Suyo, ahora: number): boolean {
   if (horario || censo === 'cerrado' || censo === 'baja') return false
   const m = ahora % DIA
-  return m >= DIA / 2 || m < (censo ? limite(censo, nocheDe(ahora)) : 360)
+  const anoche = finde((Math.floor(ahora / DIA) + 6) % 7)
+  return m >= DIA / 2 || m < (censo ? TOPE[censo] + 30 * anoche : normaDe(id)?.[tipo === 'discoteca' || tipo === 'directo' ? 'discoteca' : 'copas'][anoche] ?? 360)
 }
 
 /** Si esa noche aguanta hasta las cinco o, sin saber su horario, si puede hacerlo. */
-export const trasnocha = ({ horario, censo }: Pick<Local, 'horario' | 'censo'>, noche: number) =>
-  horario ? leeHorario(horario).some((t) => {
+export const trasnocha = (l: Suyo, noche: number) =>
+  l.horario ? leeHorario(l.horario).some((t) => {
     const deAyer = +(t.ini < 240) // «sábado de 00:00 a 06:00» es la noche del viernes
     return (t.dia + 7 - deAyer) % 7 === noche && t.fin + deAyer * DIA >= DIA + 300
-  }) : tope(censo) === '05:30'
+  }) : (tope(l, noche) ?? '') >= '05:00'
 
 /** Horas de cada día, de lunes a domingo: ["", "", "23:00 – 05:30", …] */
 export function tabla(texto: string): string[] {

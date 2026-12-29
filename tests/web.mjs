@@ -68,7 +68,7 @@ const pruebas = {
     })
     await p.evaluate((id) => { location.hash = `/g/${id}` }, mudo)
     await p.getByText('En Google: no conocemos su taquilla').waitFor()
-    assert.match(await p.locator('.cuenta').innerText(), /En puerta o gratis\s+Suele costar \d+–\d+ €[^]*sitios parecidos de Madrid/)
+    assert.match(await p.locator('.cuenta').innerText(), /En puerta o gratis\s+Suele costar \d+–\d+ €[^]*sitios parecidos de por aquí/)
   },
 
   async 'busca sin tildes por local, barrio y ciudad'({ abre }) {
@@ -210,6 +210,23 @@ const pruebas = {
     await p.locator('.tarjeta').first().waitFor()
     await vaA(p, 'Malasaña')
     await p.locator('.tarjeta', { hasText: 'Malasaña' }).first().waitFor()
+  },
+
+  async 'fuera de Madrid, la norma y las pistas son las de allí'({ abre }) {
+    const p = await abre()
+    const mudos = await p.evaluate(() => Promise.all(['28', '29', '45'].map(async (c) => {
+      const { ciudades, zonas, locales } = await (await fetch(`datos/${c}.json`)).json()
+      return locales.find((l) => l[2] === 0 && !l[6] && !l[9] && (c !== '28' || ciudades[zonas[l[5]][2]][0] === 'Aranjuez'))[0]
+    })))
+    const nota = async (id, frase) => {
+      await p.evaluate((i) => { location.hash = `/g/${i}` }, id)
+      return p.locator('.ficha .nota', { hasText: frase }).innerText()
+    }
+    assert.match(await nota(mudos[0], 'En la Comunidad de Madrid'), /una discoteca a las 05:30; los viernes, sábados y vísperas, a las 03:30 y las 06:00/)
+    assert.match(await p.locator('.cuenta').innerText(), /En otras zonas \d+–\d+ €[^]*sitios parecidos de otras zonas/)
+    assert.match(await nota(mudos[1], 'En Andalucía'), /como tarde a las 03:00 y una discoteca a las 06:00/)
+    assert.match(await p.locator('.estado').innerText(), /Hoy, hasta las 07:00 como mucho/) // noche del viernes
+    assert.match(await nota(mudos[2], 'Próximamente: nadie'), /confirmado\.$/) // de Castilla-La Mancha no se afirma nada
   },
 
   async 'sin horario confirmado, la ficha dice hasta cuándo como mucho'({ abre }) {

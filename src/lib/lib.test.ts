@@ -28,14 +28,14 @@ describe('precios', () => {
     expect(corto([3.5, 4.5])).toBe('3-5€')
     expect(corto([4.5, 4.5])).toBe('4,5€')
   })
-  it('lo normal sale de los parecidos de su provincia y, si son pocos, de los demás', () => {
-    const sitio = (id: string, x: Partial<Local>) => local({ id: `${id}aaaaaaaaaa`, ...x })
-    const madrid = [5, 14, 16, 18, 20, 60].map((v) => sitio('28', { precios: { entrada: guia(v) } }))
-    const otros = [...madrid, ...Array(4).fill(sitio('28', { tipo: 'pub', precios: { cerveza: guia(3, 4) } }))]
-    expect(loNormal(sitio('28', {}), ['entrada'], otros)).toEqual({ concepto: 'entrada', cerca: true, rango: [14, 20] })
-    expect(loNormal(sitio('45', {}), ['entrada'], otros)).toEqual({ concepto: 'entrada', cerca: false, rango: [14, 20] })
-    expect(loNormal(sitio('28', { tipo: 'pub' }), ['copa', 'cerveza'], otros)).toEqual({ concepto: 'cerveza', cerca: true, rango: [4, 4] })
-    expect(loNormal(sitio('28', { tipo: 'karaoke' }), ['copa'], otros)).toBeNull()
+  it('lo normal sale de los parecidos de por allí y, si son pocos, de los demás', () => {
+    const alcala = { lon: -3.36, lat: 40.48 }
+    const madrid = [5, 14, 16, 18, 20, 60].map((v) => local({ precios: { entrada: guia(v) } }))
+    const otros = [...madrid, ...Array(4).fill(local({ tipo: 'pub', precios: { cerveza: guia(3, 4) } }))]
+    expect(loNormal(local({}), ['entrada'], otros)).toEqual({ concepto: 'entrada', cerca: true, rango: [14, 20] })
+    expect(loNormal(local(alcala), ['entrada'], otros)).toEqual({ concepto: 'entrada', cerca: false, rango: [14, 20] })
+    expect(loNormal(local({ tipo: 'pub' }), ['copa', 'cerveza'], otros)).toEqual({ concepto: 'cerveza', cerca: true, rango: [4, 4] })
+    expect(loNormal(local({ tipo: 'karaoke' }), ['copa'], otros)).toBeNull()
   })
   it('el nivel sale de la copa y, si no hay, de lo que se sepa', () => {
     expect(nivel(local())).toBe(0)

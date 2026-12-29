@@ -159,4 +159,19 @@ class CerradosOSM(unittest.TestCase):
             self.assertEqual(sorted(x["nombre"] for x in g.cerrados_osm(f.name)), ["Antes", "Cerrado", "Persiana", "Óptica"])
 
 
+class Quien(unittest.TestCase):
+    def test_con_poca_confianza_solo_si_consta_abierto_y_el_nombre_lo_dice(self):
+        tipo = lambda n, confianza, abierto: g.tipo_overture("dance_club", n, confianza, abierto)
+        self.assertEqual(tipo("discoteca trueno", 0.5, True), "discoteca")
+        for caso in (("discoteca trueno", 0.5, False), ("discoteca trueno", 0.3, True), ("escuela trueno", 0.5, True), ("trueno night club", 0.5, True)):
+            self.assertIsNone(tipo(*caso), caso)
+
+    def test_mismo_sitio(self):
+        sitio = lambda dir="", tel="": {"dir": dir, "tel": tel}
+        self.assertTrue(g.mismo_sitio(sitio("C. Cid Campeador, 1"), sitio("Calle del Cid Campeador 1")))
+        self.assertTrue(g.mismo_sitio(sitio("C. Cid Campeador, 1", "+34600111222"), sitio(tel="600 111 222")))
+        self.assertFalse(g.mismo_sitio(sitio("Calle Mayor 1", "+34600111222"), sitio("Calle Mayor 9", "+34600111222")))  # dos locales de la misma casa
+        self.assertFalse(g.mismo_sitio(sitio(), sitio()))
+
+
 unittest.main()

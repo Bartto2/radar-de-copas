@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fraseEstado } from './frases'
-import { DIAS, escribeHorario, estado, leeHorario, minutoSemana, nocheDe, podria, tabla, tope, trasnocha } from './horario'
+import { DIAS, escribeHorario, estado, leeHorario, minutoSemana, nocheDe, normaDe, podria, tabla, tope, trasnocha } from './horario'
+import type { Local } from './tipos'
 
 /** "Th 23:30" → minuto de la semana */
 const en = (t: string) => {
@@ -9,46 +10,60 @@ const en = (t: string) => {
   return DIAS.indexOf(d as never) * 1440 + hh * 60 + mm
 }
 
-describe('lo que dice la norma en Madrid', () => {
+const sitio = (x: Partial<Local>) => ({ id: '45aaaaaaaaaa', tipo: 'pub' as const, ...x })
+
+describe('lo que dice la norma', () => {
   it('la madrugada es de la noche anterior', () => {
     expect(nocheDe(en('Sa 05:59'))).toBe(4)
     expect(nocheDe(en('Sa 06:00'))).toBe(5)
     expect(nocheDe(en('Mo 02:00'))).toBe(6)
   })
   it('viernes y sábado, media hora más', () => {
-    expect(tope('discoteca', 3)).toBe('05:30')
-    expect(tope('discoteca', 4)).toBe('06:00')
-    expect(tope('copas', 5)).toBe('03:30')
-    expect(tope('copas', 6)).toBe('03:00')
-    expect(tope('bar')).toBe('02:00')
-    expect(tope('cerrado', 4)).toBeNull()
-    expect(tope('baja', 4)).toBeNull()
-    expect(tope(undefined, 4)).toBeNull()
+    const de = (censo: Local['censo'], noche?: number) => tope(sitio({ censo }), noche)
+    expect(de('discoteca', 3)).toBe('05:30')
+    expect(de('discoteca', 4)).toBe('06:00')
+    expect(de('copas', 5)).toBe('03:30')
+    expect(de('copas', 6)).toBe('03:00')
+    expect(de('bar')).toBe('02:00')
+    expect(de('cerrado', 4)).toBeNull()
+    expect(de('baja', 4)).toBeNull()
+    expect(de(undefined, 4)).toBeNull()
+  })
+  it('fuera del censo manda la de su comunidad, y solo se afirma de las discotecas', () => {
+    const disco = (provincia: string, noche: number) => tope(sitio({ id: `${provincia}aaaaaaaaaa`, tipo: 'discoteca' }), noche)
+    expect([disco('28', 3), disco('28', 5), disco('41', 5), disco('46', 0), disco('48', 0)]).toEqual(['05:30', '06:00', '07:00', '07:30', '04:30'])
+    expect(disco('45', 5)).toBeNull() // de esta no se ha leído la norma
+    expect(tope(sitio({ id: '28aaaaaaaaaa' }), 5)).toBeNull()
+    expect(normaDe('29aaaaaaaaaa')?.donde).toBe('Andalucía')
   })
   it('sin horario, puede estar abierto de mediodía a su tope', () => {
     const el = (dia: number, h: number, m = 0) => dia * 1440 + h * 60 + m
-    expect(podria({ censo: 'copas' }, el(3, 23))).toBe(true)
-    expect(podria({ censo: 'copas' }, el(4, 2, 59))).toBe(true) // la noche del jueves
-    expect(podria({ censo: 'copas' }, el(4, 3))).toBe(false)
-    expect(podria({ censo: 'copas' }, el(5, 3, 15))).toBe(true) // la del viernes, media hora más
-    expect(podria({}, el(2, 5))).toBe(true) // sin saber qué es, hasta las seis
-    expect(podria({}, el(2, 10))).toBe(false)
-    expect(podria({ censo: 'cerrado' }, el(5, 1))).toBe(false)
-    expect(podria({ horario: 'Mo 10:00-12:00' }, el(5, 1))).toBe(false) // de este sí se sabe
+    expect(podria(sitio({ censo: 'copas' }), el(3, 23))).toBe(true)
+    expect(podria(sitio({ censo: 'copas' }), el(4, 2, 59))).toBe(true) // la noche del jueves
+    expect(podria(sitio({ censo: 'copas' }), el(4, 3))).toBe(false)
+    expect(podria(sitio({ censo: 'copas' }), el(5, 3, 15))).toBe(true) // la del viernes, media hora más
+    expect(podria(sitio({}), el(2, 5))).toBe(true) // sin saber qué es, hasta las seis
+    expect(podria(sitio({}), el(2, 10))).toBe(false)
+    const andaluz = (tipo: Local['tipo'], ...hora: [number, number, number?]) => podria(sitio({ id: '41aaaaaaaaaa', tipo }), el(...hora))
+    expect([andaluz('discoteca', 6, 6, 30), andaluz('discoteca', 0, 6, 30)]).toEqual([true, false]) // la noche del sábado llega a las siete; la del domingo, no
+    expect([andaluz('pub', 6, 3, 30), andaluz('pub', 6, 4, 30)]).toEqual([true, false])
+    expect(podria(sitio({ censo: 'cerrado' }), el(5, 1))).toBe(false)
+    expect(podria(sitio({ horario: 'Mo 10:00-12:00' }), el(5, 1))).toBe(false) // de este sí se sabe
   })
   it('trasnocha quien cierra a partir de las cinco, y su horario manda sobre la norma', () => {
-    expect(trasnocha({ horario: 'Fr,Sa 24:00-30:00' }, 4)).toBe(true)
-    expect(trasnocha({ horario: 'Th 23:00-05:30' }, 3)).toBe(true)
-    expect(trasnocha({ horario: 'Fr 20:00-03:30', censo: 'discoteca' }, 4)).toBe(false)
-    expect(trasnocha({ horario: 'Mo-Su 08:00-17:00' }, 4)).toBe(false)
-    expect(trasnocha({ censo: 'sala' }, 0)).toBe(true)
-    expect(trasnocha({ censo: 'copas' }, 0)).toBe(false)
-    expect(trasnocha({}, 0)).toBe(false)
+    expect(trasnocha(sitio({ horario: 'Fr,Sa 24:00-30:00' }), 4)).toBe(true)
+    expect(trasnocha(sitio({ horario: 'Th 23:00-05:30' }), 3)).toBe(true)
+    expect(trasnocha(sitio({ horario: 'Fr 20:00-03:30', censo: 'discoteca' }), 4)).toBe(false)
+    expect(trasnocha(sitio({ horario: 'Mo-Su 08:00-17:00' }), 4)).toBe(false)
+    expect(trasnocha(sitio({ censo: 'sala' }), 0)).toBe(true)
+    expect(trasnocha(sitio({ censo: 'copas' }), 0)).toBe(false)
+    expect(trasnocha(sitio({}), 0)).toBe(false)
+    expect([0, 5].map((noche) => trasnocha(sitio({ id: '48aaaaaaaaaa', tipo: 'discoteca' }), noche))).toEqual([false, true])
   })
   it('y cuenta la noche de hoy, no la del sábado', () => {
     const h = 'We 23:00-03:00; Fr,Sa 23:00-06:00'
-    expect([2, 3, 4, 5, 6].map((noche) => trasnocha({ horario: h }, noche))).toEqual([false, false, true, true, false])
-    expect([4, 5].map((noche) => trasnocha({ horario: 'Sa 00:00-06:00' }, noche))).toEqual([true, false]) // el sábado a las 00:00 aún es viernes
+    expect([2, 3, 4, 5, 6].map((noche) => trasnocha(sitio({ horario: h }), noche))).toEqual([false, false, true, true, false])
+    expect([4, 5].map((noche) => trasnocha(sitio({ horario: 'Sa 00:00-06:00' }), noche))).toEqual([true, false]) // el sábado a las 00:00 aún es viernes
   })
 })
 

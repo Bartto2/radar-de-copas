@@ -27,7 +27,7 @@ export const dondeEsta = (l: Local, { zonas, ciudades }: Lugares) => {
 export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactNode }) {
   const ahora = c.ahora(l.lon)
   const e = estado(l.horario, ahora)
-  const cierra = tope(l.censo, nocheDe(ahora))
+  const cierra = tope(l, nocheDe(ahora))
   const n = nivel(l)
   const b = bebida(l)
   return (

@@ -1,7 +1,7 @@
 import { useDetalle } from '../lib/carga'
 import { dominio, direccionWeb, enlaceMaps, entradas } from '../lib/enlaces'
 import { CONCEPTO, dicho, EN_CENSO, etiqueta, fraseEstado, NIVEL, PENDIENTE, SIN_ENTRADA, TIPO } from '../lib/frases'
-import { DIAS_LARGOS, estado, nocheDe, tabla, tope } from '../lib/horario'
+import { DIAS_LARGOS, estado, hora, nocheDe, normaDe, tabla, tope } from '../lib/horario'
 import { bebida, euros, loNormal, nivel } from '../lib/precio'
 import { CONCEPTOS } from '../lib/tipos'
 import type { Aporte, Local, Precio } from '../lib/tipos'
@@ -43,7 +43,6 @@ export function CabeceraFicha({ l, c, alPecar, alCerrar }: Pick<Props, 'l' | 'c'
   )
 }
 
-const NORMA = 'https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF'
 const CENSO = 'https://datos.madrid.es/dataset/200085-0-censo-locales'
 
 const quien = (p: Precio) =>
@@ -54,13 +53,15 @@ export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar,
   const hoy = Math.floor(ahora / 1440)
   const noche = nocheDe(ahora)
   const e = estado(l.horario, ahora)
-  const cierra = tope(l.censo, noche)
+  const cierra = tope(l, noche)
   const frase = fraseEstado(e, hoy)
   const n = nivel(l)
   const b = bebida(l)
   const { precios } = l
   const suEntrada = precios.entrada ? null : loNormal(l, ['entrada'], todos)
   const suCopa = b ? null : loNormal(l, ['copa', 'coctel', 'cerveza'], todos)
+  const deLejos = [suEntrada, suCopa].some((s) => s && !s.cerca)
+  const norma = normaDe(l.id)
   const falta = !b || !precios.entrada
   const ciudad = c.lugares.ciudades[c.lugares.zonas[l.zona].ciudad]
   const d = useDetalle(l.id)
@@ -79,18 +80,18 @@ export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar,
           <div>
             <dt>Entrada</dt>
             <dd>{precios.entrada ? <Tique p={precios.entrada} /> : <i>{SIN_ENTRADA}</i>}</dd>
-            {l.incluye ? <dd className="nota">Con {l.incluye === 1 ? 'una copa' : `${l.incluye} copas`} dentro</dd> : <dd className="nota">{precios.entrada ? quien(precios.entrada) : suEntrada ? <>Suele costar <span>{euros(suEntrada.rango)}</span></> : 'No nos consta el precio'}</dd>}
+            {l.incluye ? <dd className="nota">Con {l.incluye === 1 ? 'una copa' : `${l.incluye} copas`} dentro</dd> : <dd className="nota">{precios.entrada ? quien(precios.entrada) : suEntrada ? <>{suEntrada.cerca ? 'Suele costar' : 'En otras zonas'} <span>{euros(suEntrada.rango)}</span></> : 'No nos consta el precio'}</dd>}
           </div>
           <div>
             <dt>{b ? CONCEPTO[b.concepto] : 'Copa'}</dt>
             <dd>{b ? <b>{euros(b.precio.rango)}</b> : <i>{PENDIENTE}</i>}</dd>
             {b ? <dd className="nota">{quien(b.precio)}</dd>
-              : suCopa && <dd className="nota">{suCopa.concepto === 'copa' ? 'Suele costar' : `${CONCEPTO[suCopa.concepto]}, unos`} <span>{euros(suCopa.rango)}</span></dd>}
+              : suCopa && <dd className="nota">{suCopa.concepto !== 'copa' && `${CONCEPTO[suCopa.concepto]}: `}{suCopa.cerca ? 'Suele costar' : 'En otras zonas'} <span>{euros(suCopa.rango)}</span></dd>}
           </div>
         </dl>
         <p>
           <b>{NIVEL[n].nombre}.</b> {NIVEL[n].pista}
-          {(suEntrada || suCopa) && ` Lo que suele costar sale de sitios parecidos ${(suCopa ?? suEntrada)!.cerca ? `de ${ciudad.provincia}` : 'de otras provincias'} que sí han cantado.`}
+          {(suEntrada || suCopa) && ` Lo que suele costar sale de sitios parecidos ${deLejos ? 'de otras zonas' : 'de por aquí'} que sí han cantado.`}
         </p>
         {!mio && falta && <button className="boton hueco" onClick={alChivar}><Icono n="chivato" />¿Lo sabes tú? Chívate</button>}
       </div>
@@ -145,12 +146,15 @@ export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar,
         <p className="nota">
           {PENDIENTE}: nadie nos lo ha confirmado. {l.censo && l.censo !== 'cerrado' && l.censo !== 'baja' ? (
             <>En el <a href={CENSO} target="_blank" rel="noreferrer">censo de Madrid</a> consta como {EN_CENSO[l.censo]},
-              que <a href={NORMA} target="_blank" rel="noreferrer">por norma</a> cierra como tarde a las {tope(l.censo)}</>
-          ) : ciudad.provincia === 'Madrid' && (
-            <>En la Comunidad de Madrid, <a href={NORMA} target="_blank" rel="noreferrer">por norma</a>, un bar de copas cierra
-              como tarde a las 03:00 y una discoteca a las 05:30</>
+              que <a href={norma!.url} target="_blank" rel="noreferrer">por norma</a> cierra como tarde a las {tope(l)}. Media hora más los
+              viernes, sábados y vísperas, y puede que otro poco en Nochevieja y fiestas.</>
+          ) : norma && (
+            <>En {norma.donde}, <a href={norma.url} target="_blank" rel="noreferrer">por norma</a>, un bar de copas cierra
+              como tarde a las {hora(norma.copas[0])} y una discoteca a las {hora(norma.discoteca[0])}
+              {[norma.copas, norma.discoteca].some(([diario, finde]) => finde > diario)
+                && `; los viernes, sábados y vísperas, a las ${hora(norma.copas[1])} y las ${hora(norma.discoteca[1])}`}.
+              Puede que otro poco en verano, Nochevieja y fiestas.</>
           )}
-          {ciudad.provincia === 'Madrid' && '. Media hora más los viernes, sábados y vísperas, y puede que otro poco en Nochevieja y fiestas.'}
         </p>
       )}
 

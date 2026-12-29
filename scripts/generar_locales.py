@@ -42,6 +42,9 @@ SIN_ROTULO = re.compile(r"\b(s r|n s|muestra|rotulo|r\w* tulo|sin (referencia|in
 # En OSM hay fichas que nadie toca desde hace años: ni horarios de antes de la pandemia ni locales nuevos sin repasar
 HORARIO_DESDE, NUEVOS_DESDE = 2021, 2022
 MINIMO = {"music_venue": 0.7, "bar": 0.6, "pub": 0.6, "lounge": 0.7}
+# Un registro de empresas da por abiertos, con un 0,5 redondo, muchos que nadie más conoce: basta si el nombre dice qué son.
+# Un «night club» suelto suele ser de carretera
+MINIMO_ABIERTO, DE_CARRETERA = 0.49, re.compile(r"\bnight ?club\b")
 PROVINCIAS = ("Álava,Albacete,Alicante,Almería,Ávila,Badajoz,Illes Balears,Barcelona,Burgos,Cáceres,Cádiz,Castellón,"
               "Ciudad Real,Córdoba,A Coruña,Cuenca,Girona,Granada,Guadalajara,Gipuzkoa,Huelva,Huesca,Jaén,León,Lleida,"
               "La Rioja,Lugo,Madrid,Málaga,Murcia,Navarra,Ourense,Asturias,Palencia,Las Palmas,Pontevedra,Salamanca,"
@@ -76,7 +79,9 @@ FUERA = re.compile(
     r"hamburgueseria|pescaderia|carniceria|supermercado|infantil|kids|play\w*|ludoteca|juzgado|animacion\w*|agencia|agency|"
     r"travel|viajes|bodas|wedding\w*|fotogra\w*|marketing|consulting|abogad\w*|clinica|dental|colegio|residencia|camping|"
     r"caravan\w*|pruebas?|impresion|gratis|despedidas?|crawl|tours?|discomarket|executives club|men s club|evolution privee|starving conciertos|piscina|padel|tenis|futbol|golf|nautico|hipic\w*|ajedrez|limusina\w*|taxi|alquiler|rent|joven|hub|"
-    r"comunidad de propietarios|ropa|moda|joyeria|loca fm|muevete|lets|s l u?|c b|baza dj)\b|^dj\b")
+    r"comunidad de propietarios|ropa|moda|joyeria|loca fm|muevete|lets|s l u?|c b|baza dj|alterne|antigua? (disco|discoteca|sala|pub)|"
+    r"caixabank|banco santander|recinto ferial|silent disco|fundacion|coworking|escape room|games|ballet|pilates|vapeo|weed|"
+    r"servicios culinarios|tirolina|bar jaen ll)\b|^dj\b")
 FUERA_DIRECTO = re.compile(
     r"\b(municipal|cultura\w*|cultural|auditori\w*|plaza|placa|plaça|parque|parc|jardines|castillo|castell|palacio|palau|"
     r"museo|museu|museum|orquesta|orquestra|banda|coro|coral|cor|ensayo|assaig|penas?|falla|feria\w*|recinto|estadi\w*|arena|"
@@ -187,9 +192,11 @@ def usuario_ig(urls):
     return None
 
 
-def tipo_overture(cat, n, confianza):
+def tipo_overture(cat, n, confianza, abierto=False):
     """Discoteca, pub... o None si no está claro que sea un sitio de copas."""
-    if confianza < MINIMO.get(cat, 0.55) or (cat == "bar" and not SI_BAR.search(n)):
+    if (cat == "bar" or confianza < MINIMO.get(cat, 0.55)) and not SI_BAR.search(n):
+        return None
+    if confianza < MINIMO.get(cat, 0.55) and not (abierto and confianza >= MINIMO_ABIERTO and not DE_CARRETERA.search(n)):
         return None
     tipo = DE_CATEGORIA.get(cat)
     if tipo == "directo" and (FUERA_DIRECTO.search(n) or not SI_DIRECTO.search(n)):
@@ -213,12 +220,12 @@ def de_overture(ruta, extras):
         if x["operating_status"] in ("permanently_closed", "temporarily_closed"):
             continue
         cat, cp = x["taxonomy"]["primary"], (dirs.get("postcode") or "").strip()
-        nombre = re.sub(r"\s+", " ", x["names"]["primary"]).strip(" .-·")
+        nombre = re.sub(r"\s+", " ", x["names"]["primary"].replace(r"\u002F", "/")).strip(" .-·")
         n = norma(nombre)
         extra = next((e for e in extras if cp.startswith(e["cp"]) and re.search(e["busca"], n)), None)
         if not extra and (not n or len(nombre) > 60 or re.search(r"\d{6}", n) or FUERA.search(n)):
             continue
-        tipo = extra["tipo"] if extra else tipo_overture(cat, n, x["confidence"])
+        tipo = extra["tipo"] if extra else tipo_overture(cat, n, x["confidence"], x["operating_status"] == "open")
         # Los bares de Madrid que no se sabe si son de copas van sin tipo: lo dirá el censo
         if not tipo and not (cp.startswith("280") and HOSTELERIA.search(cat) and x["confidence"] >= 0.4):
             continue
@@ -228,7 +235,8 @@ def de_overture(ruta, extras):
         yield {"id": x["id"].replace("-", "")[:12], "nombre": titulo(nombre), "tipo": tipo, "lon": round(x["bbox"]["xmin"], 5),
                "lat": round(x["bbox"]["ymin"], 5), "dir": (dirs.get("freeform") or "").strip(" ,"), "cp": cp,
                "pueblo": norma(dirs.get("locality") or ""), "web": limpia_url(web), "tel": (x["phones"] or [None])[0], "ig": usuario_ig(x["socials"]),
-               "fb": limpia_url(fb), "horario": None, "musica": mus, "ofrece": of, "conf": x["confidence"], "cat": cat}
+               "fb": limpia_url(fb), "horario": None, "musica": mus, "ofrece": of, "conf": x["confidence"], "cat": cat,
+               "flojo": not extra and x["confidence"] < MINIMO.get(cat, 0.55)}
 
 
 def edicion(e):
@@ -395,6 +403,19 @@ VIA = rf"(?:(?P<tipo>{'|'.join(TIPO_VIA)})\b ?)?(?:(?:de|del|la|el|los|las) )*"
 CALLE = [re.compile(rf"^{VIA}(?P<via>.+?)[ ,]+(?:n |no |num |numero )?(?P<num>\d+)\b"), re.compile(rf"^(?P<num>\d+),? {VIA}(?P<via>[^,]+)")]
 
 
+def puerta(dir):
+    """Tipo de vía, vía y número, o None si la dirección no los trae."""
+    m = next((m for r in CALLE if (m := r.match(norma(dir)))), None)
+    return m and (TIPO_VIA[m["tipo"] or "calle"], m["via"], m["num"])
+
+
+def mismo_sitio(x, y):
+    """Dos con el mismo nombre en el mismo municipio son uno si comparten puerta (o teléfono, si alguna no consta), por lejos que los pinten."""
+    p, q = ((d := puerta(z["dir"])) and (re.sub(r"^((carrer|avinguda|rua|kalea|de|del|la|el|los|las|d|l|en) )+", "", d[1]), d[2]) for z in (x, y))
+    t, u = (re.sub(r"\D", "", z["tel"] or "")[-9:] for z in (x, y))
+    return p == q if p and q else bool(t) and t == u
+
+
 class Censo:
     """Qué es cada local de Madrid para el Ayuntamiento y en qué puerta está."""
 
@@ -409,8 +430,7 @@ class Censo:
                 p["clases"].update({c["clase"]} & set(CENSO[:4]))
 
     def puerta(self, dir):
-        m = next((m for r in CALLE if (m := r.match(norma(dir)))), None)
-        return m and self.puertas.get((TIPO_VIA[m["tipo"] or "calle"], m["via"], m["num"]))
+        return self.puertas.get(puerta(dir))
 
     def recoloca(self, xs):
         """Los que Overture pone lejos de su dirección."""
@@ -517,17 +537,21 @@ def principal():
     if censo:
         censo.recoloca(ov)
     mapa.situa(ov)
-    dudosos = [x for x in ov if not x["tipo"]]
+    dudosos, tocayos = [x for x in ov if not x["tipo"]], collections.defaultdict(list)
     for x in ov:
         if not x["tipo"] or norma(x["nombre"]) == norma(x["muni"]):
             continue
-        ya = min((y for y in rej.cerca(x, 600) if iguales(x, y)), key=lambda y: metros(x, y), default=None)
+        otros = tocayos[nucleo(x["nombre"], x["muni"]), x["muni"]]
+        ya = min((y for y in rej.cerca(x, 600) if iguales(x, y)), key=lambda y: metros(x, y), default=None) or next((y for y in otros if mismo_sitio(x, y)), None)
         if ya:
             for k in ("web", "tel", "ig", "fb", "dir", "cp"):
                 ya[k] = ya[k] or x[k]
             ya["musica"] = list(dict.fromkeys(ya["musica"] + x["musica"]))
             continue
+        if x["flojo"] and repetido(x, rej):
+            continue
         rej.pon(x)
+        otros.append(x)
         todos.append(x)
     print("Overture:", len(todos))
 
