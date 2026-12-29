@@ -8,7 +8,7 @@ type FilaLocal = [
   id: string, nombre: string, tipo: number, lon: number, lat: number, zona: number,
   horario?: string | 0, musica?: string[] | 0, ofrece?: string[] | 0, censo?: number, nuevo?: number,
 ]
-type FilaDetalle = [dir?: string | 0, cp?: string | 0, web?: string | 0, tel?: string | 0, ig?: string | 0, fb?: string | 0, anoHorario?: number]
+type FilaDetalle = [dir?: string | 0, cp?: string | 0, web?: string | 0, tel?: string | 0, ig?: string | 0, fb?: string | 0, anoHorario?: number, deBarcelona?: number]
 
 const HUELLAS = __DATOS__
 
@@ -83,16 +83,18 @@ export interface Detalle {
   tel?: string
   ig?: string
   fb?: string
-  /** Año de la última edición en OpenStreetMap, si el horario sale de ahí. */
+  /** Año en que se revisó el horario en OpenStreetMap o en la guía de Barcelona. */
   anoHorario?: number
+  /** Si el horario es del Ayuntamiento de Barcelona y no de OpenStreetMap. */
+  deBarcelona?: boolean
 }
 
 export const bajaDetalles = unaVez(async (codigo): Promise<Map<string, Detalle>> => {
   const [{ version, locales }, d] = await Promise.all([bajaProvincia(codigo), baja<{ version: string; locales: FilaDetalle[] }>(`${codigo}-d`)])
   if (d.version !== version) throw new Error(`${codigo}: la app es de antes de la última actualización`)
   return new Map(locales.map((l, i) => {
-    const [dir, cp, web, tel, ig, fb, anoHorario] = d.locales[i]
-    return [l.id, { dir: dir || undefined, cp: cp || undefined, web: web || undefined, tel: tel || undefined, ig: ig || undefined, fb: fb || undefined, anoHorario }]
+    const [dir, cp, web, tel, ig, fb, anoHorario, deBarcelona] = d.locales[i]
+    return [l.id, { dir: dir || undefined, cp: cp || undefined, web: web || undefined, tel: tel || undefined, ig: ig || undefined, fb: fb || undefined, anoHorario, deBarcelona: !!deBarcelona }]
   }))
 })
 

@@ -55,10 +55,11 @@ jobs:
           baja descargar_barrios.py barrios.parquet & pids+=($!)
           baja descargar_osm.py osm.json & pids+=($!)
           baja descargar_censo.py censo.json & pids+=($!)
+          (baja descargar_barcelona.py barcelona.json || echo '{"elements": []}' > fuentes/barcelona.json) & pids+=($!) # completa: sin ella se sigue
           for p in "${pids[@]}"; do wait "$p"; done
 
       - name: Generar los datos
-        run: python3 scripts/generar_locales.py fuentes/sitios.parquet fuentes/barrios.parquet fuentes/osm.json fuentes/censo.json
+        run: python3 scripts/generar_locales.py fuentes/sitios.parquet fuentes/barrios.parquet fuentes/osm.json fuentes/censo.json fuentes/barcelona.json
       - run: npm test
       - run: npm run build
 

@@ -9,6 +9,7 @@ import unittest
 from shapely import STRtree, box
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import descargar_barcelona as bcn
 import generar_locales as g
 
 HOY = datetime.date(2027, 1, 4)
@@ -39,6 +40,27 @@ class Continuidad(unittest.TestCase):
         ahora = [local("28b", "Sala Trueno"), local("28d", "Trueno Club")]
         g.conserva_ids(ahora, [local("28a", "Trueno")])
         self.assertEqual(len({x["id"] for x in ahora}), 2)
+
+
+class Barcelona(unittest.TestCase):
+    def lee(self, *filas):
+        return bcn.horario("".join(f"<tr><td><div>{d}</div></td><td>{h}</td></tr>" for d, h in filas))
+
+    def test_entiende_el_horario(self):
+        self.assertEqual(self.lee(("De dilluns a dijous", "de 18.00&nbsp;h a 02.30&nbsp;h"), ("divendres i dissabtes i vig\u00edlia", "d'11:00 h a 03:00 h")), "Mo-Th 18:00-26:30; Fr,Sa 11:00-27:00")
+
+    def test_de_madrugada_es_la_noche_de_ese_dia(self):
+        self.assertEqual(self.lee(("Dijous", "de 00.30 h a 06.00 h")), "Th 24:30-30:00")
+
+    def test_lo_que_no_entiende_no_se_lo_inventa(self):
+        for raro in ((("De juny a setembre", "de 23:00 h a 05:00 h"),), (("Dissabte", "de 12.30 h a 06.00 h"),), (("dissabtes", "Horari no definit"),), (("Cada dia", "de 12:00 h a 24:00 h"), ("Horari restaurant", ""))):
+            self.assertIsNone(self.lee(*raro))
+
+    def test_no_repite_el_que_ya_esta(self):
+        rej = g.Rejilla()
+        rej.pon(local("28a", "Trueno Cocktail Bar"))
+        for nombre, lat, repe in (("Relámpago", 40.42, True), ("Trueno Drinks", 40.421, True), ("Relámpago", 40.421, False), ("Otro Cocktail Bar", 40.421, False)):
+            self.assertEqual(g.repetido(local("28b", nombre, lat=lat), rej), repe, nombre)
 
 
 class Provincias(unittest.TestCase):

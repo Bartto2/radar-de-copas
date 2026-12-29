@@ -5,7 +5,7 @@
   espana.json    todas las provincias, ciudades y barrios con cuántos locales tienen, y las rutas de la casa
   cambios.json   los locales nuevos y los que han desaparecido, comparando con lo que había publicado
 El número es el código de provincia del INE, y con él empieza el identificador de cada local.
-Uso: python3 scripts/generar_locales.py <sitios.parquet> <barrios.parquet> [osm.json [censo.json [--fuerza]]]
+Uso: python3 scripts/generar_locales.py <sitios.parquet> <barrios.parquet> [osm.json [censo.json [barcelona.json] [--fuerza]]]
 Necesita: pip install pyarrow numpy shapely
 """
 import collections
@@ -245,7 +245,7 @@ def de_osm(ruta, extras):
         if CERRADO.fullmatch(t.get("opening_hours", "")):
             continue
         n, am, horario = norma(t["name"]), t.get("amenity"), horario_simple(t.get("opening_hours"))
-        tipo = {"nightclub": "discoteca", "karaoke_box": "karaoke", "music_venue": "directo"}.get(am)
+        tipo = t.get("radar:tipo") or {"nightclub": "discoteca", "karaoke_box": "karaoke", "music_venue": "directo"}.get(am)
         # En España se usa "pub" para cualquier bar: solo se añade si lo dice su nombre o abre de noche.
         # Los demás sirven para completar datos.
         if not tipo and not FUERA_COPAS.search(n) and (SI_BAR.search(n) or de_noche(horario)):
@@ -269,7 +269,7 @@ def de_osm(ruta, extras):
                "web": limpia_url(t.get("website") or t.get("contact:website")),
                "tel": t.get("phone") or t.get("contact:phone"),
                "ig": usuario_ig([ig]) if "/" in ig else (ig.lstrip("@") or None), "fb": None,
-               "horario": horario, "edicion": edicion(e), "musica": mus, "ofrece": list(dict.fromkeys(of)),
+               "horario": horario, "edicion": edicion(e), "bcn": e["type"] == "bcn", "musica": mus, "ofrece": list(dict.fromkeys(of)),
                "conf": 0.8}
 
 
@@ -307,6 +307,12 @@ def iguales(x, y):
     if min(len(a), len(b)) < 5:
         return False
     return lejos < 150 and (a in b or b in a) or lejos < 40 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.83  # una errata
+
+
+def repetido(x, rej):
+    """Si en su misma puerta ya hay otro local, o uno a la vuelta comparte con él alguna palabra del nombre."""
+    suyas = lambda y: {p for p in VACIAS.sub(" ", norma(y["nombre"])).split() if len(p) > 3} - {norma(y["muni"])}
+    return any(metros(x, y) < 12 or suyas(x) & suyas(y) for y in rej.cerca(x, 300))
 
 
 # Overture no trae el polígono de Alicante ciudad, y en estos casos se usa el nombre oficial
@@ -528,6 +534,8 @@ def principal():
     if len(sys.argv) > 3:
         nuevos = casados = 0
         osm = list(de_osm(sys.argv[3], {x["osm"]: x["tipo"] for x in extras["de_osm"]}))
+        if len(sys.argv) > 5 and sys.argv[5] != "--fuerza":  # los de la ciudad de Barcelona vienen con la misma forma
+            osm += de_osm(sys.argv[5], {})
         mapa.situa(osm)
         for o in osm:
             if o["edicion"] < HORARIO_DESDE:
@@ -537,12 +545,14 @@ def principal():
                 casados += 1
                 ya["vivo"] = True
                 if o["horario"] and not ya["horario"]:
-                    ya["horario"], ya["edicion"] = o["horario"], o["edicion"]
+                    ya["horario"], ya["edicion"], ya["bcn"] = o["horario"], o["edicion"], o["bcn"]
                 for k in ("web", "tel", "ig", "dir", "cp"):
                     ya[k] = ya[k] or o[k]
                 ya["ofrece"] = list(dict.fromkeys(ya["ofrece"] + o["ofrece"]))
                 if o["tipo"] == "discoteca":
                     ya["tipo"] = "discoteca"
+            elif o["bcn"] and repetido(o, rej):
+                continue
             elif o["muni"] and o["tipo"] and (o["edicion"] >= NUEVOS_DESDE or o["extra"]):
                 nuevos += 1
                 o["vivo"] = True
@@ -550,7 +560,7 @@ def principal():
                 todos.append(o)
             elif o["muni"] == "Madrid":
                 dudosos.append(o)
-        print("OSM: completa", casados, "y añade", nuevos)
+        print("OSM y Barcelona: completa", casados, "y añade", nuevos)
     if censo:
         censo.cruza(todos, rej, dudosos)
     if len(sys.argv) > 3:
@@ -651,7 +661,7 @@ def principal():
             fila([x["id"], x["nombre"], TIPOS.index(x["tipo"]), x["lon"], x["lat"], x["zona"], x["horario"], x["musica"], x["ofrece"],
                   "censo" in x and CENSO.index(x["censo"]) + 1, int(x["id"] in c["nuevos"])], 6) for x in xs]})
         escribe(cod + "-d", {"version": version, "locales": [
-            fila([x["dir"], x["cp"], x["web"], x["tel"], x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"] and x["edicion"]]) for x in xs]})
+            fila([x["dir"], x["cp"], x["web"], x["tel"], x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"] and x["edicion"], int(bool(x["horario"] and x.get("bcn")))]) for x in xs]})
         if barrios:
             escribe(cod + "-b", {"type": "FeatureCollection", "features": barrios})
     escribe("espana", {"tipos": TIPOS, "clases": CENSO, "censo": censo and censo.fecha, "consultado": org["consultado"], "rutas": rutas, "provincias": espana})

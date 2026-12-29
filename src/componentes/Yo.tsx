@@ -59,7 +59,9 @@ export function Yo({ u, nombre, abre, avisa, espana, cambios }: {
           <b>{espana?.total.toLocaleString('es-ES')} locales</b> de <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> (CDLA Permissive 2.0)
           y <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL), que también pone calles, barrios y parte
           de los horarios, y el <a href="https://datos.madrid.es/dataset/200085-0-censo-locales" target="_blank" rel="noreferrer">censo de locales
-          del Ayuntamiento de Madrid</a> (CC BY 4.0{espana?.censo && `, del ${new Date(espana.censo).toLocaleDateString('es-ES')}`}). El mapa es de{' '}
+          del Ayuntamiento de Madrid</a> (CC BY 4.0{espana?.censo && `, del ${new Date(espana.censo).toLocaleDateString('es-ES')}`}). En Barcelona,
+          también los <a href="https://opendata-ajuntament.barcelona.cat/data/dataset/culturailleure-espaismusicacopes" target="_blank" rel="noreferrer">espacios
+          de música y copas del Ayuntamiento</a> (CC BY 4.0). El mapa es de{' '}
           <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>.
         </p>
         <p>

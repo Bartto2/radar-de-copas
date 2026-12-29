@@ -121,13 +121,14 @@ Lo que pide la ficha:
 | Locales | [Overture Maps](https://overturemaps.org) | CDLA Permissive 2.0 |
 | Horarios y locales que faltaban | [OpenStreetMap](https://www.openstreetmap.org/copyright), con el año de la última edición de cada horario | ODbL |
 | Qué es cada local de Madrid ciudad y si consta cerrado | [Censo de locales](https://datos.madrid.es/dataset/200085-0-censo-locales) del Ayuntamiento | CC BY 4.0 |
+| Horarios y locales que faltaban en Barcelona ciudad | [Espacios de música y copas](https://opendata-ajuntament.barcelona.cat/data/dataset/culturailleure-espaismusicacopes) del Ayuntamiento, con el año de la última revisión | CC BY 4.0 |
 | Barrios | Overture Maps, a partir de OpenStreetMap | ODbL |
 | Calles del mapa | [OpenFreeMap](https://openfreemap.org) | ODbL |
 | Precios, horarios y taquillas | `datos/fichas.json`, a mano, con la web de la que sale cada uno | |
 
 Si no se sabe el horario de un local de Madrid, la ficha dice a qué hora tiene que cerrar como tarde, según lo que es en el censo y la [Orden de 21 de abril de 2022](https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF).
 
-Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licencia ODbL. Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, el vaso sale vacío: no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
+Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licencia ODbL. Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, la ficha dice «Próximamente» (o «En puerta o gratis» si es la entrada): no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
 
 `public/datos/` va partido por provincias para que el móvil solo baje lo que mira: `28.json` (lo del mapa y la lista), `28-d.json` (lo que solo sale en la ficha) y `28-b.json` (polígonos de los barrios) son Madrid, con el código del INE; `espana.json` es el índice y `cambios.json`, lo nuevo y lo que ya no está. El identificador de cada local empieza por su provincia.
 
@@ -143,7 +144,8 @@ python3 scripts/descargar_overture.py sitios.parquet
 python3 scripts/descargar_barrios.py barrios.parquet
 python3 scripts/descargar_osm.py osm.json                               # si no contesta, con --copia
 python3 scripts/descargar_censo.py censo.json
-python3 scripts/generar_locales.py sitios.parquet barrios.parquet osm.json censo.json
+python3 scripts/descargar_barcelona.py barcelona.json
+python3 scripts/generar_locales.py sitios.parquet barrios.parquet osm.json censo.json barcelona.json
 ```
 
 ## Pruebas
