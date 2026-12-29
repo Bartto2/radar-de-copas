@@ -19,6 +19,10 @@ npm run build     # deja la web en dist/, lista para cualquier hosting estático
 
 Funciona sin configurar nada: los favoritos y las rutas se guardan en cada móvil. Para que haya usuarios, falta lo siguiente.
 
+## Publicar
+
+En GitHub, *Settings → Pages → Source: GitHub Actions*. A partir de ahí se publica sola con cada cambio en la rama principal y con cada actualización de datos (`.github/workflows/publicar.yml`). Si hay cuentas, las variables de `.env.example` se ponen en *Settings → Secrets and variables → Actions → Variables*. En Netlify, Vercel o Cloudflare Pages basta con conectar el repositorio: comando `npm run build`, carpeta `dist`.
+
 ## Activar las cuentas
 
 1. Crea un proyecto en [Supabase](https://supabase.com) y ejecuta `supabase/migrations/0001_inicial.sql` en su editor SQL.
@@ -53,10 +57,12 @@ Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licenci
 
 **Añadir o corregir un local con precio**: se edita `datos/fichas.json`. `busca` es una expresión regular sobre el nombre en minúsculas y sin tildes, y `cp`, el principio del código postal. Los locales que faltan en el mapa se añaden en `datos/extras.json`, y las rutas de la casa, en `datos/rutas.json`.
 
-**Regenerar `public/datos/`** (hace falta Python 3):
+**Se actualizan solos** los lunes y los jueves (`.github/workflows/actualizar.yml`): vuelve a bajar las fuentes, añade los garitos nuevos, quita los que ya no están, refresca horarios y direcciones, pasa las pruebas y publica. Si una fuente viene mal o faltan de golpe más de un 10 % de los locales, no toca nada y GitHub avisa por correo. Los precios no los da ninguna fuente abierta: cambian con los chivatazos o a mano en `datos/fichas.json`. Un local mantiene su identificador entre actualizaciones, así que nadie pierde favoritos ni rutas; si desaparece, la app se lo dice a quien lo tenía guardado. Para no esperar: *Actions → Actualizar los garitos → Run workflow*.
+
+**Regenerar `public/datos/` a mano** (hace falta Python 3):
 
 ```sh
-pip install pyarrow numpy shapely pyproj
+pip install -r scripts/requirements.txt
 python3 scripts/descargar_overture.py sitios.parquet
 python3 scripts/descargar_barrios.py barrios.parquet
 python3 scripts/descargar_osm.py osm.json                               # si no contesta, con --copia
@@ -68,6 +74,7 @@ python3 scripts/generar_locales.py sitios.parquet barrios.parquet osm.json censo
 
 ```sh
 npm test            # lógica y datos publicados
+npm run test:datos  # altas, cierres e identificadores al actualizar (Python)
 npm run test:bd     # tablas y permisos, en un Postgres de usar y tirar (necesita PostgreSQL instalado)
 npm run test:web    # la app entera en un móvil simulado, con un Supabase de mentira
 ```

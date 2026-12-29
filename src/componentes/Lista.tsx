@@ -4,7 +4,7 @@ import { fraseEstado, TIPO } from '../lib/frases'
 import { estado, nocheDe, tope } from '../lib/horario'
 import { bebida, euros, nivel } from '../lib/precio'
 import { distancia, metros } from '../lib/ruta'
-import type { Lugares } from '../lib/datos'
+import type { Cambios, Lugares } from '../lib/datos'
 import type { Local, Punto } from '../lib/tipos'
 import { Coctel } from './Coctel'
 import { Icono } from './Iconos'
@@ -35,7 +35,7 @@ export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactN
       <button onClick={() => c.abre(l.id)}>
         <Coctel tipo={l.tipo} nivel={n} />
         <span className="datos">
-          <strong>{l.nombre}{c.favoritos.has(l.id) && <i className="pecado"><Icono n="corazon" lleno /></i>}</strong>
+          <strong>{l.nombre}{c.favoritos.has(l.id) && <i className="pecado"><Icono n="corazon" lleno /></i>}{l.nuevo && <span className="etiqueta">Nuevo</span>}</strong>
           <small>{TIPO[l.tipo].uno} · {dondeEsta(l, c.lugares)}{c.yo && ` · ${distancia(metros(c.yo, [l.lon, l.lat]))}`}</small>
           {e ? <small className={e.abierto ? 'abierto' : 'cerrado'}>{fraseEstado(e, Math.floor(ahora / 1440)).corto}</small>
             : cierra ? <small>Hoy, hasta las {cierra} como mucho</small>
@@ -49,6 +49,26 @@ export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactN
       </button>
       {extra}
     </li>
+  )
+}
+
+/** Los que alguien tenía guardados y han desaparecido del mapa. */
+export function Ausentes({ ids, cambios, alQuitar }: { ids: string[]; cambios: Cambios; alQuitar?: (id: string) => void }) {
+  const faltan = ids.flatMap((id) => (cambios.cerrados[id] ? [{ id, c: cambios.cerrados[id] }] : []))
+  if (!faltan.length) return null
+  return (
+    <section className="ausentes">
+      <h3>En paz descansen</h3>
+      <p className="nota">Han cerrado o ya no salen en ninguna fuente.</p>
+      <ul>
+        {faltan.map(({ id, c: [nombre, sitio, fecha] }) => (
+          <li key={id}>
+            <span><b>{nombre}</b><small>{sitio} · desde el {new Date(fecha).toLocaleDateString('es-ES')}</small></span>
+            {alQuitar && <button className="enlace" aria-label={`Quitar ${nombre}`} onClick={() => alQuitar(id)}>Quitar</button>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

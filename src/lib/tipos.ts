@@ -89,6 +89,8 @@ export interface Local {
   /** Año de la última edición en OpenStreetMap, si el horario sale de ahí. */
   anoHorario?: number
   censo?: Censo
+  /** Lleva poco en el mapa. */
+  nuevo?: boolean
   musica: string[]
   ofrece: string[]
   aviso?: string

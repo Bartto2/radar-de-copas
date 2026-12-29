@@ -1,0 +1,53 @@
+name: Publicar la app
+
+# En GitHub Pages, con cada cambio en la rama principal y después de actualizar los datos.
+# No hace nada hasta que se activa en Settings → Pages → Source: GitHub Actions.
+on:
+  push:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publicar:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.sube.outputs.page_url }}
+    steps:
+      - name: Mirar si Pages está activado
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then echo activo=si >> "$GITHUB_OUTPUT"
+          else echo "::notice::La app no está publicada. Para publicarla: Settings → Pages → Source: GitHub Actions"; fi
+      - if: steps.pages.outputs.activo
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }} # lo último, con los datos recién guardados
+      - if: steps.pages.outputs.activo
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.pages.outputs.activo
+        run: npm ci && npm test && npm run build
+        env: # se ponen en Settings → Secrets and variables → Actions → Variables
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
+          VITE_ACCESOS: ${{ vars.VITE_ACCESOS }}
+      - if: steps.pages.outputs.activo
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - if: steps.pages.outputs.activo
+        id: sube
+        uses: actions/deploy-pages@v5

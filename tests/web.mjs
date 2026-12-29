@@ -166,6 +166,27 @@ const pruebas = {
     await p.getByText('Vida ejemplar').waitFor()
   },
 
+  async 'enseña lo nuevo y avisa de los que han cerrado'({ abre }) {
+    const p = await abre('#/pecados', { antes: async (c) => {
+      const pon = (id) => localStorage.setItem('radar-de-copas:v1', JSON.stringify({ usuario: null, datos: { favoritos: [id], rutas: [], aportes: [] }, cola: [] }))
+      const viejo = '0123456789ab', cambios = { fecha: '2027-01-01', nuevos: { ae19f4bda137: '2027-01-01' }, cerrados: { [viejo]: ['Bar Difunto', 'Malasaña, Madrid', '2026-12-31'] } }
+      await c.route('**/datos/cambios.json', (r) => r.fulfill({ json: cambios }))
+      await c.addInitScript(pon, viejo)
+    } })
+    await p.getByText('Bar Difunto').waitFor()
+    await p.getByText('Malasaña, Madrid · desde el 31/12/2026').waitFor()
+    await p.getByRole('button', { name: 'Quitar Bar Difunto' }).click()
+    await p.getByText('Vida ejemplar').waitFor()
+    await p.getByRole('button', { name: 'Yo', exact: true }).click()
+    await p.getByText(/Al día el 1\/1\/2027/).waitFor()
+    await p.getByText(/1 garito nuevo en el mapa y 1 que ya no está/).waitFor()
+    await p.getByRole('button', { name: 'Mapa', exact: true }).click()
+    await p.getByRole('button', { name: 'Nuevos' }).click()
+    await p.locator('.asa').click()
+    await p.locator('.tarjeta', { hasText: 'Trashcan' }).getByText('Nuevo').waitFor()
+    assert.equal(await p.locator('.tarjeta').count(), 1)
+  },
+
   async 'una ruta se monta, se ordena, se comparte y se copia'({ abre }) {
     const p = await abre()
     await busca(p, 'penta', /El Penta/)

@@ -43,5 +43,7 @@ with abre(next(r["url"] for r in recursos if r["id"] == ACTIVIDADES)) as f:
 lons, lats = Transformer.from_crs(25830, 4326, always_xy=True).transform(*zip(*(f[0] for f in filas)))  # ETRS89, huso 30
 locales = [{"nombre": n, "clase": c, "tipo_via": t, "via": v, "num": num, "lon": round(lon, 6), "lat": round(lat, 6)}
            for (_, n, c, t, v, num), lon, lat in zip(filas, lons, lats)]
+if len(locales) < 10_000:
+    sys.exit(f"El censo viene a medias: solo {len(locales)} locales")
 json.dump({"fecha": "-".join(reversed(fecha.split("/"))), "locales": locales}, open(sys.argv[1], "w"), ensure_ascii=False)
 print(len(locales), "locales a", fecha)

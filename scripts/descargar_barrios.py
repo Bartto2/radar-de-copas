@@ -2,22 +2,15 @@
 Uso: python3 scripts/descargar_barrios.py <salida.parquet> [version]      Necesita: pip install pyarrow
 """
 import concurrent.futures as cf
-import os
 import sys
 
 import pyarrow as pa
 import pyarrow.compute as pc
-import pyarrow.fs as fs
 import pyarrow.parquet as pq
 
+from overture import ficheros, s3
+
 SALIDA = sys.argv[1]
-VERSION = sys.argv[2] if len(sys.argv) > 2 else "2026-12-16.0"
-op = {}
-if os.environ.get("HTTPS_PROXY"):
-    op["proxy_options"] = os.environ["HTTPS_PROXY"]
-if os.environ.get("SSL_CERT_FILE"):
-    op["tls_ca_file_path"] = os.environ["SSL_CERT_FILE"]
-s3 = fs.S3FileSystem(anonymous=True, region="us-west-2", **op)
 
 
 def lee(ruta):
@@ -39,8 +32,7 @@ def lee(ruta):
                 raise
 
 
-raiz = f"overturemaps-us-west-2/release/{VERSION}/theme=divisions/type=division_area"
-rutas = [f.path for f in s3.get_file_info(fs.FileSelector(raiz)) if f.size]
+rutas = ficheros("theme=divisions/type=division_area", *sys.argv[2:3])
 with cf.ThreadPoolExecutor(6) as ex:
     tablas = [t for ps in ex.map(lee, rutas) for t in ps]
 t = pa.concat_tables(tablas, promote_options="default")

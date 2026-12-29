@@ -276,6 +276,11 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .cuenta-usuario h3 { margin-bottom: 0; }
 .cuenta-usuario > p { color: var(--apagado); }
 .etiqueta { margin-left: 10px; padding: 1px 8px; background: var(--cian); color: #04222a; font-size: 12.5px; }
+.tarjeta .etiqueta { margin-left: 7px; padding: 0 6px; font-size: 11.5px; vertical-align: 1px; }
+.ausentes { padding: 4px 16px 20px; }
+.ausentes li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linea); }
+.ausentes small { display: block; color: var(--apagado); }
+.ausentes b { text-decoration: line-through; text-decoration-color: var(--magenta); }
 .una-linea { display: grid; gap: 12px; }
 .una-linea label { display: grid; gap: 6px; font-weight: 600; }
 .elige-ruta { display: grid; gap: 8px; margin-bottom: 12px; }

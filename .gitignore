@@ -4,3 +4,5 @@ dist
 .env.local
 __pycache__
 *.parquet
+fuentes
+nuevas

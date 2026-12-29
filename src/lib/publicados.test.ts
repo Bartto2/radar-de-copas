@@ -54,6 +54,12 @@ it('cada ficha es de un local, con precios lógicos y fuente', () => {
     for (const o of f.ofrece ?? []) expect(OFERTAS, quien).toContain(o)
   }
 })
+it('los cambios cuadran con lo publicado', () => {
+  const { fecha, nuevos, cerrados } = lee('cambios')
+  expect(fecha).toMatch(/^20\d\d-\d\d-\d\d$/)
+  expect(Object.keys(nuevos).filter((id) => !porId.has(id))).toEqual([])
+  expect(Object.keys(cerrados).filter((id) => porId.has(id))).toEqual([])
+})
 it('las rutas de la casa llevan a sitios que existen', () => {
   for (const r of lee('rutas')) {
     expect(r.paradas.length, r.nombre).toBeGreaterThan(2)

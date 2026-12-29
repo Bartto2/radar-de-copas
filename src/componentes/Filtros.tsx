@@ -5,7 +5,9 @@ import { MUSICAS, OFERTAS, TIPOS } from '../lib/tipos'
 import { Coctel } from './Coctel'
 import { Opciones, Ventana } from './Piezas'
 
-export function Filtros({ f, alCambiar, alCerrar, hay }: { f: F; alCambiar: (f: F) => void; alCerrar: () => void; hay: number }) {
+export function Filtros({ f, alCambiar, alCerrar, hay, hayNuevos }: {
+  f: F; alCambiar: (f: F) => void; alCerrar: () => void; hay: number; hayNuevos: boolean
+}) {
   const pon = (p: Partial<F>) => alCambiar({ ...f, ...p })
   return (
     <Ventana
@@ -23,6 +25,7 @@ export function Filtros({ f, alCambiar, alCerrar, hay }: { f: F; alCambiar: (f: 
         <button type="button" className="ficha-opcion" aria-pressed={f.abierto} onClick={() => pon({ abierto: !f.abierto })}>Abierto ahora</button>
         <button type="button" className="ficha-opcion" aria-pressed={f.tarde} onClick={() => pon({ tarde: !f.tarde })}>Hasta las 5</button>
         <button type="button" className="ficha-opcion" aria-pressed={f.conPrecio} onClick={() => pon({ conPrecio: !f.conPrecio })}>Con precio</button>
+        {hayNuevos && <button type="button" className="ficha-opcion" aria-pressed={f.nuevo} onClick={() => pon({ nuevo: !f.nuevo })}>Nuevos</button>}
       </div>
       {(f.abierto || f.tarde || f.copaMax !== null || f.entradaMax !== null || f.musica.length > 0) && (
         <p className="nota">Solo salen los garitos de los que conocemos ese dato. Puede haber más.</p>

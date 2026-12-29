@@ -19,8 +19,12 @@ from concurrent.futures import ThreadPoolExecutor
 AMENIDADES = ("nightclub", "pub", "bar", "karaoke_box", "music_venue")
 CONSULTA = f"""[out:json][timeout:300];
 area["ISO3166-1"="ES"][admin_level=2]->.es;
-nwr["amenity"~"^({'|'.join(AMENIDADES)})$"]["name"](area.es);
+(
+  nwr["amenity"~"^({'|'.join(AMENIDADES)})$"]["name"](area.es);
+  nwr[~"^(disused|abandoned|was):amenity$"~"^({'|'.join(AMENIDADES)})$"](area.es);
+);
 out center meta;"""
+SERVIDORES = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
 COPIA = "daylight-openstreetmap/parquet/osm_features/release=v1.58/type=node"  # Daylight Map Distribution, abierto en S3
 FECHA_COPIA = "2024-11-12"
 MAPA = "https://tiles.openfreemap.org/planet"
@@ -41,10 +45,15 @@ def pide(url, datos=None, espera=330):
 
 
 def de_overpass():
-    datos = json.loads(pide("https://overpass-api.de/api/interpreter", urllib.parse.urlencode({"data": CONSULTA}).encode()))
-    if datos.get("remark"):
-        sys.exit(f"Overpass no ha terminado: {datos['remark']}")
-    return datos["elements"]
+    for servidor in SERVIDORES:
+        try:
+            datos = json.loads(pide(servidor, urllib.parse.urlencode({"data": CONSULTA}).encode()))
+            if len(datos["elements"]) > 10_000 and not datos.get("remark"):
+                return datos["elements"]
+            print(servidor, "contesta a medias:", len(datos["elements"]), datos.get("remark"))
+        except (OSError, ValueError, KeyError) as e:
+            print(servidor, "no contesta:", e)
+    sys.exit("Ningún servidor de Overpass ha contestado")
 
 
 def lee_copia():

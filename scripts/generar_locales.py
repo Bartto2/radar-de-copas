@@ -4,10 +4,12 @@
   barrios.json               polígonos de los barrios
   fichas.json                precios, horarios y taquillas con su fuente
   rutas.json                 las rutas de la casa
-Uso: python3 scripts/generar_locales.py <sitios.parquet> <barrios.parquet> [osm.json [censo.json]]
+  cambios.json               los locales nuevos y los que han desaparecido, comparando con lo que había publicado
+Uso: python3 scripts/generar_locales.py <sitios.parquet> <barrios.parquet> [osm.json [censo.json [--fuerza]]]
 Necesita: pip install pyarrow numpy shapely
 """
 import collections
+import datetime
 import difflib
 import functools
 import hashlib
@@ -269,6 +271,16 @@ def de_osm(ruta, extras):
                "conf": 0.8}
 
 
+def cerrados_osm(ruta):
+    """Los que alguien ha dado por cerrados en OSM. El nombre puede ser ya el del negocio que hay ahora: se miran todos."""
+    for e in json.load(open(ruta))["elements"]:
+        t, c = e.get("tags", {}), e.get("center", e)
+        antes = "amenity" not in t and any(re.fullmatch("(disused|abandoned|was):amenity", k) for k in t)
+        if (antes or re.fullmatch(r"(off|closed)\b.*", t.get("opening_hours", ""))) and edicion(e) >= NUEVOS_DESDE:
+            for n in {t[k] for k in ("name", "old_name", "disused:name", "abandoned:name", "was:name") if t.get(k)}:
+                yield {"nombre": n, "lon": c["lon"], "lat": c["lat"], "pueblo": ""}
+
+
 class Rejilla:
     """Busca vecinos cercanos sin comparar todos con todos."""
 
@@ -421,7 +433,46 @@ class Censo:
         print("  ", collections.Counter(x["censo"] for x in todos if "censo" in x).most_common())
 
 
+def publicado(sal):
+    """Lo que se generó la última vez, para comparar."""
+    lee = lambda n, si_no: json.load(open(r)) if os.path.exists(r := os.path.join(sal, n)) else si_no
+    z, filas = lee("zonas.json", {}), lee("madrid.json", []) + lee("resto.json", [])
+    ciudad = lambda f: z["ciudades"][z["zonas"][f[5]][2]][0]
+    return ([{"id": f[0], "nombre": f[1], "lon": f[3], "lat": f[4], "muni": ciudad(f),
+              "sitio": ", ".join(dict.fromkeys((z["zonas"][f[5]][0], ciudad(f))))} for f in filas],
+            lee("cambios.json", {"nuevos": {}, "cerrados": {}}))
+
+
+def conserva_ids(todos, antes):
+    """Un local mantiene su identificador aunque la fuente se lo cambie: de él cuelgan favoritos, rutas y chivatazos."""
+    ids, viejos, rej, n = {x["id"] for x in todos}, {v["id"] for v in antes}, Rejilla(), 0
+    for x in todos:
+        if x["id"] not in viejos:
+            rej.pon(x)
+    for v in antes:
+        if v["id"] not in ids:
+            x = min((y for y in rej.cerca(v, 600) if y["id"] not in viejos and iguales(v, y)), key=lambda y: metros(v, y), default=None)
+            if x:
+                x["id"], n = v["id"], n + 1
+    print("Conservan su identificador:", n)
+
+
+def cambios(todos, antes, previo, hoy):
+    """Los nuevos salen mes y medio; los que ya no están se recuerdan un año, por si alguien los tenía guardados."""
+    ahora, viejos = {x["id"] for x in todos}, {v["id"] for v in antes}
+    hace = lambda dias: (hoy - datetime.timedelta(dias)).isoformat()
+    nuevos = {i: f for i, f in previo["nuevos"].items() if i in ahora and f >= hace(45)}
+    cerrados = {i: c for i, c in previo["cerrados"].items() if i not in ahora and c[2] >= hace(365)}
+    if antes:
+        nuevos |= {x["id"]: hoy.isoformat() for x in todos if x["id"] not in viejos and x["id"] not in previo["cerrados"]}
+    cerrados |= {v["id"]: [v["nombre"], v["sitio"], hoy.isoformat()] for v in antes if v["id"] not in ahora}
+    print("Nuevos:", sum(f == hoy.isoformat() for f in nuevos.values()), "· ya no están:", sum(c[2] == hoy.isoformat() for c in cerrados.values()))
+    return {"fecha": hoy.isoformat(), "nuevos": nuevos, "cerrados": cerrados}
+
+
 def principal():
+    sal = os.path.join(RAIZ, "public", "datos")
+    antes, previo = publicado(sal)
     lee = lambda n: json.load(open(os.path.join(RAIZ, "datos", n)))
     mapa = Mapa(sys.argv[2])
     todos, rej = [], Rejilla()
@@ -459,6 +510,7 @@ def principal():
             ya = min((y for y in rej.cerca(o, 600) if iguales(o, y)), key=lambda y: metros(o, y), default=None)
             if ya:
                 casados += 1
+                ya["vivo"] = True
                 if o["horario"] and not ya["horario"]:
                     ya["horario"], ya["edicion"] = o["horario"], o["edicion"]
                 for k in ("web", "tel", "ig", "dir", "cp"):
@@ -468,6 +520,7 @@ def principal():
                     ya["tipo"] = "discoteca"
             elif o["muni"] and o["tipo"] and (o["edicion"] >= NUEVOS_DESDE or o["extra"]):
                 nuevos += 1
+                o["vivo"] = True
                 rej.pon(o)
                 todos.append(o)
             elif o["muni"] == "Madrid":
@@ -475,6 +528,12 @@ def principal():
         print("OSM: completa", casados, "y añade", nuevos)
     if censo:
         censo.cruza(todos, rej, dudosos)
+    if len(sys.argv) > 3:
+        muertos = list(cerrados_osm(sys.argv[3]))
+        mapa.situa(muertos)
+        fuera = {id(y): y for o in muertos for y in rej.cerca(o, 150) if iguales(o, y) and not y.get("vivo")}
+        todos = [x for x in todos if id(x) not in fuera]
+        print("OSM: da por cerrados", len(fuera), "·", ", ".join(y["nombre"] for y in fuera.values()))
 
     # Provincia por código postal; si falta, la del vecino más próximo que lo tenga
     bien = lambda x: re.fullmatch(r"\d{5}", x["cp"]) and 1 <= int(x["cp"][:2]) <= 52
@@ -497,10 +556,10 @@ def principal():
         q = [x for x in todos if x["cp_aprox"].startswith(cp if x["cp"] else cp[:3])
              and any(re.search(busca, norma(n)) for n in (x["nombre"], x.get("antes", "")))]
         if not q:
-            print("  sin casar:", busca, cp)
+            print("::warning::" if os.environ.get("GITHUB_ACTIONS") else "  ", "Ficha o ruta sin local: ", busca, " ", cp, sep="")
         return max(q, key=lambda x: (x["conf"] == 2, x["tipo"] in ("discoteca", "directo"), x["conf"]), default=None)
 
-    org, fichas = lee("fichas.json"), {}
+    org, fichas = lee("fichas.json"), []
     for f in org["fichas"]:
         x = casa(f["busca"], f["cp"])
         if not x:
@@ -508,9 +567,15 @@ def principal():
         if f.get("duplica"):  # la misma sala dada de alta dos veces con otro nombre
             todos = [y for y in todos if y is x or not re.search(f["duplica"], norma(y["nombre"])) or metros(x, y) > 6000]
         x["antes"], x["nombre"], x["tipo"], x["conf"] = x["nombre"], f.get("alias", x["nombre"]), f.get("tipo", x["tipo"]), 2
-        fichas[x["id"]] = {k: v for k, v in f.items() if k not in ("busca", "cp", "alias", "tipo", "duplica")}
-    rutas = [{"nombre": r["nombre"], "texto": r["texto"], "paradas": [x["id"] for x in (casa(*q) for q in r["paradas"]) if x]}
-             for r in lee("rutas.json")["rutas"]]
+        fichas.append((x, {k: v for k, v in f.items() if k not in ("busca", "cp", "alias", "tipo", "duplica")}))
+    rutas = [(r, [x for x in (casa(*q) for q in r["paradas"]) if x]) for r in lee("rutas.json")["rutas"]]
+
+    # Si de golpe faltan muchos es que una fuente ha venido mal, no que hayan cerrado
+    if len(todos) < 0.9 * len(antes) and "--fuerza" not in sys.argv:
+        sys.exit(f"Había {len(antes)} locales y ahora salen {len(todos)}. Si está bien, repítelo con --fuerza")
+    conserva_ids(todos, antes)
+    fichas = {x["id"]: f for x, f in fichas}
+    rutas = [{"nombre": r["nombre"], "texto": r["texto"], "paradas": [x["id"] for x in xs]} for r, xs in rutas]
 
     # Zonas: barrios en las ciudades grandes, el municipio entero en el resto
     por_muni = collections.defaultdict(list)
@@ -560,7 +625,6 @@ def principal():
     for p in poligonos:
         p["geometry"] = {"type": p["geometry"]["type"], "coordinates": redondea(p["geometry"]["coordinates"])}
 
-    sal = os.path.join(RAIZ, "public", "datos")
     os.makedirs(sal, exist_ok=True)
     escribe = lambda n, d: json.dump(d, open(os.path.join(sal, n), "w"), ensure_ascii=False, separators=(",", ":"))
     escribe("madrid.json", filas[True])
@@ -570,6 +634,7 @@ def principal():
     escribe("barrios.json", {"type": "FeatureCollection", "features": poligonos})
     escribe("fichas.json", {"consultado": org["consultado"], "fichas": fichas})
     escribe("rutas.json", rutas)
+    escribe("cambios.json", cambios(todos, antes, previo, datetime.date.today()))
     print(len(todos), "locales;", len(filas[True]), "en Madrid;", len(fichas), "con ficha;",
           sum(1 for x in todos if x["horario"]), "con horario OSM;", len(poligonos), "barrios en",
           len({zonas[p["id"]][2] for p in poligonos}), "ciudades")

@@ -43,14 +43,21 @@ export interface RutaCasa {
   paradas: string[]
 }
 export const bajaRutas = () => baja<RutaCasa[]>('rutas')
+/** Lo que ha cambiado en las últimas actualizaciones: ids nuevos con su fecha, y los que ya no están. */
+export interface Cambios {
+  fecha: string
+  nuevos: Record<string, string>
+  cerrados: Record<string, [nombre: string, sitio: string, fecha: string]>
+}
+export const bajaCambios = () => baja<Cambios>('cambios')
 export const bajaFichas = () => baja<{ consultado: string; fichas: Record<string, Ficha> }>('fichas')
 
-export async function bajaLocales(parte: 'madrid' | 'resto'): Promise<Local[]> {
+export async function bajaLocales(parte: 'madrid' | 'resto', { nuevos }: Cambios): Promise<Local[]> {
   return (await baja<Fila[]>(parte)).map((f) => ({
     id: f[0], nombre: f[1], tipo: TIPOS[f[2]], lon: f[3], lat: f[4], zona: f[5], dir: f[6] || '', cp: f[7] || '',
     web: f[8] || undefined, tel: f[9] || undefined, ig: f[10] || undefined, fb: f[11] || undefined,
     horario: f[12] || undefined, origenHorario: f[12] ? 'osm' : undefined, anoHorario: f[15] || undefined,
-    musica: f[13] || [], ofrece: f[14] || [], censo: f[16] ? CENSO[f[16] - 1] : undefined,
+    musica: f[13] || [], ofrece: f[14] || [], censo: f[16] ? CENSO[f[16] - 1] : undefined, nuevo: f[0] in nuevos,
     precios: {}, fuentes: [],
   }))
 }

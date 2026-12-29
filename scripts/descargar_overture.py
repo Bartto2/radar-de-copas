@@ -2,25 +2,17 @@
 Uso: python3 scripts/descargar_overture.py <salida.parquet> [version]      Necesita: pip install pyarrow
 """
 import concurrent.futures as cf
-import os
 import sys
 
 import pyarrow as pa
 import pyarrow.compute as pc
-import pyarrow.fs as fs
 import pyarrow.parquet as pq
 
+from overture import ficheros, s3
+
 SALIDA = sys.argv[1]
-VERSION = sys.argv[2] if len(sys.argv) > 2 else "2026-12-16.0"
 CAJAS = [(-9.4, 35.1, 4.4, 43.9), (-18.3, 27.5, -13.3, 29.5)]  # península, Baleares, Ceuta y Melilla; Canarias
 PALABRAS = "club|pub|bar|lounge|karaoke|music_venue|disco|night|dance|flamenco|comedy|jazz|performing_arts_venue|^cafe$|^social_club$"
-
-op = {}
-if os.environ.get("HTTPS_PROXY"):
-    op["proxy_options"] = os.environ["HTTPS_PROXY"]
-if os.environ.get("SSL_CERT_FILE"):
-    op["tls_ca_file_path"] = os.environ["SSL_CERT_FILE"]
-s3 = fs.S3FileSystem(anonymous=True, region="us-west-2", **op)
 
 
 def lee(ruta):
@@ -57,8 +49,7 @@ def _lee(ruta):
     return partes
 
 
-raiz = f"overturemaps-us-west-2/release/{VERSION}/theme=places/type=place"
-rutas = [f.path for f in s3.get_file_info(fs.FileSelector(raiz)) if f.size]
+rutas = ficheros("theme=places/type=place", *sys.argv[2:3])
 with cf.ThreadPoolExecutor(8) as ex:
     tablas = [t for ps in ex.map(lee, rutas) for t in ps]
 t = pa.concat_tables(tablas, promote_options="default")

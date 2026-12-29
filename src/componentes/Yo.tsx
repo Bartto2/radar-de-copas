@@ -3,22 +3,25 @@ import { CONCEPTO, rango, RANGOS } from '../lib/frases'
 import { euros } from '../lib/precio'
 import { ACCESOS, bajaAportes, borraAporte, borraCuenta, cambiaAlias, entraCon, entraConCorreo, hayNube } from '../lib/nube'
 import type { Acceso, AporteAjeno } from '../lib/nube'
+import type { Cambios } from '../lib/datos'
 import { CONCEPTOS } from '../lib/tipos'
 import type { Aporte, Local } from '../lib/tipos'
 import type { Usuario } from '../lib/usuario'
 import { Icono } from './Iconos'
 
-export function Yo({ u, nombre, abre, avisa, total, consultado, censo }: {
+export function Yo({ u, nombre, abre, avisa, total, consultado, censo, cambios }: {
   u: Usuario
   nombre: (id: string) => Local | undefined
   abre: (id: string) => void
   avisa: (t: string) => void
   total: number
   censo?: string
+  cambios: Cambios
   consultado: string
 }) {
   const { aportes, favoritos, rutas } = u.datos
   const n = aportes.length
+  const [nuevos, cerrados] = [Object.keys(cambios.nuevos).length, Object.values(cambios.cerrados).filter(([, , f]) => Date.now() - +new Date(f) < 45 * 864e5).length]
   const siguiente = RANGOS.find(([desde]) => desde > n)
   return (
     <div className="yo">
@@ -40,7 +43,7 @@ export function Yo({ u, nombre, abre, avisa, total, consultado, censo }: {
           <ul className="elige-ruta">
             {aportes.map((a) => (
               <li key={a.local_id}>
-                <button onClick={() => abre(a.local_id)}><span><b>{nombre(a.local_id)?.nombre ?? 'Garito desaparecido'}</b><small>{dicho(a)}</small></span></button>
+                <button onClick={() => abre(a.local_id)}><span><b>{nombre(a.local_id)?.nombre ?? cambios.cerrados[a.local_id]?.[0] ?? 'Garito desaparecido'}</b><small>{dicho(a)}</small></span></button>
               </li>
             ))}
           </ul>
@@ -51,6 +54,10 @@ export function Yo({ u, nombre, abre, avisa, total, consultado, censo }: {
 
       <h3>De dónde sale todo esto</h3>
       <div className="letra">
+        <p>
+          <b>Al día el {new Date(cambios.fecha).toLocaleDateString('es-ES')}.</b>
+          {(nuevos > 0 || cerrados > 0) && ` En el último mes y medio: ${nuevos.toLocaleString('es-ES')} ${nuevos === 1 ? 'garito nuevo' : 'garitos nuevos'} en el mapa y ${cerrados.toLocaleString('es-ES')} que ya no ${cerrados === 1 ? 'está' : 'están'}.`}
+        </p>
         <p>
           <b>{total.toLocaleString('es-ES')} locales</b> de <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> (CDLA Permissive 2.0)
           y <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL), que también pone calles, barrios y parte

@@ -9,16 +9,17 @@ export interface Filtros {
   abierto: boolean
   tarde: boolean
   conPrecio: boolean
+  nuevo: boolean
   copaMax: number | null
   entradaMax: number | null
 }
 
 export const SIN_FILTROS: Filtros = {
-  tipos: [], musica: [], ofrece: [], abierto: false, tarde: false, conPrecio: false, copaMax: null, entradaMax: null,
+  tipos: [], musica: [], ofrece: [], abierto: false, tarde: false, conPrecio: false, nuevo: false, copaMax: null, entradaMax: null,
 }
 
 export const cuantos = (f: Filtros) =>
-  f.tipos.length + f.musica.length + f.ofrece.length + +f.abierto + +f.tarde + +f.conPrecio + +(f.copaMax !== null) + +(f.entradaMax !== null)
+  f.tipos.length + f.musica.length + f.ofrece.length + +f.abierto + +f.tarde + +f.conPrecio + +f.nuevo + +(f.copaMax !== null) + +(f.entradaMax !== null)
 
 /** `ahora` recibe la longitud porque Canarias va una hora por detrás. */
 export function pasa(l: Local, f: Filtros, ahora: (lon: number) => number): boolean {
@@ -26,6 +27,7 @@ export function pasa(l: Local, f: Filtros, ahora: (lon: number) => number): bool
   if (f.musica.length && !f.musica.some((m) => l.musica.includes(m))) return false
   if (f.ofrece.length && !f.ofrece.every((o) => l.ofrece.includes(o))) return false
   if (f.conPrecio && !tienePrecio(l)) return false
+  if (f.nuevo && !l.nuevo) return false
   if (f.copaMax !== null) {
     const b = bebida(l)
     if (!b || b.concepto === 'cerveza' || medio(b.precio) > f.copaMax) return false

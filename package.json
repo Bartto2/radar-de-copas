@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:web": "node tests/web.mjs",
-    "test:bd": "bash tests/bd.sh"
+    "test:bd": "bash tests/bd.sh",
+    "test:datos": "python3 tests/datos.py"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^6.0.1",

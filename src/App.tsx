@@ -8,7 +8,7 @@ import { asoma, Hoja } from './componentes/Hoja'
 import type { Altura } from './componentes/Hoja'
 import { Icono } from './componentes/Iconos'
 import type { NombreIcono } from './componentes/Iconos'
-import { Lista } from './componentes/Lista'
+import { Ausentes, Lista } from './componentes/Lista'
 import type { Contexto } from './componentes/Lista'
 import type { MandoMapa } from './componentes/Mapa'
 import { Vacio } from './componentes/Piezas'
@@ -76,7 +76,8 @@ type Orden = 'fama' | 'barato' | 'cerca'
 type Dialogo = 'filtros' | 'chivato' | 'a-la-ruta' | 'nueva-ruta' | 'renombra' | null
 
 function Noche({ todo }: { todo: Todo }) {
-  const { lugares, fichas, entero } = todo
+  const { lugares, fichas, entero, cambios } = todo
+  const hayNuevos = Object.keys(cambios.nuevos).length > 0
   const { camino, ir, atras } = useCamino()
   const u = useUsuario()
   const ahora = useAhora()
@@ -325,7 +326,7 @@ function Noche({ todo }: { todo: Todo }) {
       </div>
     )
     cuerpo = (
-      <DetalleRuta
+      <><DetalleRuta
         key={claveRuta} ruta={ruta} mia={mia} paradas={paradas} c={c}
         alCambiar={(r) => {
           if (mia) return u.cambia({ que: 'ruta', ruta: r })
@@ -337,6 +338,7 @@ function Noche({ todo }: { todo: Todo }) {
         alBorrar={() => { u.cambia({ que: 'borra-ruta', id: ruta.id }); avisa('Ruta borrada. Lo que pasó en ella, no.'); atras('/rutas') }}
         alCompartir={() => pasalo(ruta.nombre, `«${ruta.nombre}»: ${paradas.map((l) => l.nombre).join(' → ')}. ¿Te apuntas o te rajas?`, caminoRuta(ruta))}
       />
+      <Ausentes ids={ruta.paradas} cambios={cambios} alQuitar={mia ? (id) => u.cambia({ que: 'ruta', ruta: { ...ruta, paradas: ruta.paradas.filter((x) => x !== id) } }) : undefined} /></>
     )
   } else if (pestana === 'rutas') {
     pantalla = 'rutas'
@@ -345,11 +347,16 @@ function Noche({ todo }: { todo: Todo }) {
   } else if (pestana === 'pecados') {
     pantalla = 'pecados'
     cabecera = <Titulo t="Tus pecados" s={favoritos.length ? `${favoritos.length} y subiendo` : 'Hoja en blanco'} />
-    cuerpo = <Lista locales={deIds(favoritos)} c={c} vacio={<Vacio {...VACIO.pecados}><button className="boton acido" onClick={() => ir('/')}>A pecar</button></Vacio>} />
+    cuerpo = (
+      <>
+        <Lista locales={deIds(favoritos)} c={c} vacio={favoritos.length ? null : <Vacio {...VACIO.pecados}><button className="boton acido" onClick={() => ir('/')}>A pecar</button></Vacio>} />
+        <Ausentes ids={favoritos} cambios={cambios} alQuitar={(id) => u.cambia({ que: 'favorito', id, si: false })} />
+      </>
+    )
   } else if (pestana === 'yo') {
     pantalla = 'yo'
     cabecera = <Titulo t="Tú" s="Y tus circunstancias." />
-    cuerpo = <Yo u={u} nombre={(x) => porId.get(x)} abre={abre} avisa={avisa} total={todo.locales.length} consultado={todo.consultado} censo={todo.lugares.censo} />
+    cuerpo = <Yo u={u} nombre={(x) => porId.get(x)} abre={abre} avisa={avisa} total={todo.locales.length} consultado={todo.consultado} censo={todo.lugares.censo} cambios={cambios} />
   } else {
     pantalla = `mapa${zona}`
     const n = lista.length
@@ -405,6 +412,7 @@ function Noche({ todo }: { todo: Todo }) {
             <button className="ficha-opcion" aria-pressed={filtros.abierto} onClick={() => setFiltros({ ...filtros, abierto: !filtros.abierto })}>Abierto ahora</button>
             <button className="ficha-opcion" aria-pressed={filtros.tarde} onClick={() => setFiltros({ ...filtros, tarde: !filtros.tarde })}>Hasta las 5</button>
             <button className="ficha-opcion" aria-pressed={filtros.conPrecio} onClick={() => setFiltros({ ...filtros, conPrecio: !filtros.conPrecio })}>Con precio</button>
+            {hayNuevos && <button className="ficha-opcion" aria-pressed={filtros.nuevo} onClick={() => setFiltros({ ...filtros, nuevo: !filtros.nuevo })}>Nuevos</button>}
             {TIPOS.map((t) => <button key={t} className="ficha-opcion" aria-pressed={filtros.tipos.includes(t)} onClick={() => alterna('tipos', t)}><Coctel tipo={t} nivel={0} />{TIPO[t].varios}</button>)}
             {MUSICA_RAPIDA.map((m) => <button key={m} className="ficha-opcion" aria-pressed={filtros.musica.includes(m)} onClick={() => alterna('musica', m)}>{etiqueta(m)}</button>)}
           </div>
@@ -438,7 +446,7 @@ function Noche({ todo }: { todo: Todo }) {
       {sorteo && <Ruleta {...sorteo} alAcabar={() => { setSorteo(null); abre(sorteo.sale.id) }} />}
       {!pase && <Portero alPasar={() => { try { localStorage.setItem(PASE, 'si') } catch { /* modo privado */ } setPase(true) }} />}
 
-      {dialogo === 'filtros' && <Filtros f={filtros} alCambiar={setFiltros} hay={visibles.length} alCerrar={() => setDialogo(null)} />}
+      {dialogo === 'filtros' && <Filtros f={filtros} alCambiar={setFiltros} hay={visibles.length} hayNuevos={hayNuevos} alCerrar={() => setDialogo(null)} />}
       {dialogo === 'chivato' && elegido && (
         <Chivato
           l={elegido} mio={aportes.find((a) => a.local_id === elegido.id)} va={u.correo ? 'publico' : hayNube ? 'espera' : 'movil'} alCerrar={() => setDialogo(null)}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { bajaBarrios, bajaFichas, bajaLocales, bajaLugares, bajaRutas } from './datos'
-import type { Lugares, RutaCasa } from './datos'
+import { bajaBarrios, bajaCambios, bajaFichas, bajaLocales, bajaLugares, bajaRutas } from './datos'
+import type { Cambios, Lugares, RutaCasa } from './datos'
 import type { Ficha, Local } from './tipos'
 
 export interface Todo {
@@ -9,6 +9,7 @@ export interface Todo {
   fichas: Record<string, Ficha>
   consultado: string
   rutas: RutaCasa[]
+  cambios: Cambios
   locales: Local[]
   /** Falso mientras solo está Madrid. */
   entero: boolean
@@ -22,11 +23,12 @@ export function useTodo() {
   useEffect(() => {
     let sigue = true
     const baja = async () => {
-      const [lugares, barrios, { fichas, consultado }, rutas, madrid] =
-        await Promise.all([bajaLugares(), bajaBarrios(), bajaFichas(), bajaRutas(), bajaLocales('madrid')])
+      const cambia = bajaCambios()
+      const [lugares, barrios, { fichas, consultado }, rutas, cambios, madrid] =
+        await Promise.all([bajaLugares(), bajaBarrios(), bajaFichas(), bajaRutas(), cambia, cambia.then((c) => bajaLocales('madrid', c))])
       if (!sigue) return
-      setTodo({ lugares, barrios, fichas, consultado, rutas, locales: madrid, entero: false })
-      const resto = await bajaLocales('resto')
+      setTodo({ lugares, barrios, fichas, consultado, rutas, cambios, locales: madrid, entero: false })
+      const resto = await bajaLocales('resto', cambios)
       if (sigue) setTodo((t) => t && { ...t, locales: [...madrid, ...resto], entero: true })
     }
     setError(false)
