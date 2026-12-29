@@ -122,6 +122,7 @@ Lo que pide la ficha:
 | Horarios y locales que faltaban | [OpenStreetMap](https://www.openstreetmap.org/copyright), con el año de la última edición de cada horario | ODbL |
 | Qué es cada local de Madrid ciudad y si consta cerrado | [Censo de locales](https://datos.madrid.es/dataset/200085-0-censo-locales) del Ayuntamiento | CC BY 4.0 |
 | Horarios y locales que faltaban en Barcelona ciudad | [Espacios de música y copas](https://opendata-ajuntament.barcelona.cat/data/dataset/culturailleure-espaismusicacopes) del Ayuntamiento, con el año de la última revisión | CC BY 4.0 |
+| Horarios que faltaban | La web de cada local, si lo publica para los buscadores (JSON-LD): `datos/horarios.json`. Se mira cada una cada tres o cuatro semanas y se respeta su `robots.txt` | |
 | Barrios | Overture Maps, a partir de OpenStreetMap | ODbL |
 | Calles del mapa | [OpenFreeMap](https://openfreemap.org) | ODbL |
 | Precios, horarios y taquillas | `datos/fichas.json`, a mano, con la web de la que sale cada uno | |
@@ -145,6 +146,7 @@ python3 scripts/descargar_barrios.py barrios.parquet
 python3 scripts/descargar_osm.py osm.json                               # si no contesta, con --copia
 python3 scripts/descargar_censo.py censo.json
 python3 scripts/descargar_barcelona.py barcelona.json
+python3 scripts/descargar_horarios.py datos/horarios.json               # opcional: tarda unos minutos
 python3 scripts/generar_locales.py sitios.parquet barrios.parquet osm.json censo.json barcelona.json
 ```
 

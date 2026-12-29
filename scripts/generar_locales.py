@@ -563,6 +563,10 @@ def principal():
         print("OSM y Barcelona: completa", casados, "y añade", nuevos)
     if censo:
         censo.cruza(todos, rej, dudosos)
+    webs = lee("horarios.json")
+    for x in todos:
+        if not x["horario"] and x["web"] in webs:
+            x["horario"], x["edicion"], x["de_su_web"] = webs[x["web"]][0], int(webs[x["web"]][1][:4]), True
     if len(sys.argv) > 3:
         muertos = list(cerrados_osm(sys.argv[3]))
         mapa.situa(muertos)
@@ -661,13 +665,13 @@ def principal():
             fila([x["id"], x["nombre"], TIPOS.index(x["tipo"]), x["lon"], x["lat"], x["zona"], x["horario"], x["musica"], x["ofrece"],
                   "censo" in x and CENSO.index(x["censo"]) + 1, int(x["id"] in c["nuevos"])], 6) for x in xs]})
         escribe(cod + "-d", {"version": version, "locales": [
-            fila([x["dir"], x["cp"], x["web"], x["tel"], x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"] and x["edicion"], int(bool(x["horario"] and x.get("bcn")))]) for x in xs]})
+            fila([x["dir"], x["cp"], x["web"], x["tel"], x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"] and x["edicion"], (2 if x.get("de_su_web") else int(bool(x.get("bcn")))) if x["horario"] else 0]) for x in xs]})
         if barrios:
             escribe(cod + "-b", {"type": "FeatureCollection", "features": barrios})
     escribe("espana", {"tipos": TIPOS, "clases": CENSO, "censo": censo and censo.fecha, "consultado": org["consultado"], "rutas": rutas, "provincias": espana})
     escribe("cambios", c)
     print(len(todos), "locales;", sum(PROVINCIAS[x["prov"]] == "Madrid" for x in todos), "en Madrid;", len(fichas), "con ficha;",
-          sum(1 for x in todos if x["horario"]), "con horario OSM;", sum(z[3] for d in provincias.values() for z in d["zonas"]), "barrios en",
+          sum(1 for x in todos if x["horario"]), "con horario;", sum(z[3] for d in provincias.values() for z in d["zonas"]), "barrios en",
           len({(p, z[2]) for p, d in provincias.items() for z in d["zonas"] if z[3]}), "ciudades")
     print(collections.Counter(x["tipo"] for x in todos).most_common())
 

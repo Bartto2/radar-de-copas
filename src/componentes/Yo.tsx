@@ -61,7 +61,7 @@ export function Yo({ u, nombre, abre, avisa, espana, cambios }: {
           de los horarios, y el <a href="https://datos.madrid.es/dataset/200085-0-censo-locales" target="_blank" rel="noreferrer">censo de locales
           del Ayuntamiento de Madrid</a> (CC BY 4.0{espana?.censo && `, del ${new Date(espana.censo).toLocaleDateString('es-ES')}`}). En Barcelona,
           también los <a href="https://opendata-ajuntament.barcelona.cat/data/dataset/culturailleure-espaismusicacopes" target="_blank" rel="noreferrer">espacios
-          de música y copas del Ayuntamiento</a> (CC BY 4.0). El mapa es de{' '}
+          de música y copas del Ayuntamiento</a> (CC BY 4.0). Otros horarios los pone cada local en su web. El mapa es de{' '}
           <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>.
         </p>
         <p>

@@ -135,7 +135,7 @@ export function Ficha({ l, c, consultado, todos, mio, alRuta, alChivar, alCompar
               {tabla(l.horario).map((h, i) => <tr key={i} className={i === noche ? 'hoy' : ''}><th scope="row">{etiqueta(DIAS_LARGOS[i])}</th><td>{h || 'Cerrado'}</td></tr>)}
             </tbody>
           </table>
-          {l.origenHorario === 'osm' && <p className="nota">Lo dice {d?.deBarcelona ? 'el Ayuntamiento de Barcelona' : 'OpenStreetMap'}{d?.anoHorario && `, revisado en ${d.anoHorario}`}. Si vas con el tiempo justo, llama antes.</p>}
+          {l.origenHorario === 'osm' && <p className="nota">Lo dice {['OpenStreetMap', 'el Ayuntamiento de Barcelona', 'su web'][d?.deQuien ?? 0]}{d?.anoHorario && `, ${d.deQuien === 2 ? 'leída' : 'revisado'} en ${d.anoHorario}`}. Si vas con el tiempo justo, llama antes.</p>}
           {l.origenHorario === 'gente' && <p className="nota">Lo cuenta la gente que ha ido.</p>}
           {l.origenHorario === 'yo' && <p className="nota">Lo dices tú.</p>}
         </>

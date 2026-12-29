@@ -4,12 +4,15 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from shapely import STRtree, box
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 import descargar_barcelona as bcn
+import descargar_horarios as webs
 import generar_locales as g
 
 HOY = datetime.date(2027, 1, 4)
@@ -40,6 +43,47 @@ class Continuidad(unittest.TestCase):
         ahora = [local("28b", "Sala Trueno"), local("28d", "Trueno Club")]
         g.conserva_ids(ahora, [local("28a", "Trueno")])
         self.assertEqual(len({x["id"] for x in ahora}), 2)
+
+
+def pagina(*fichas):
+    return "".join(f'<script type="application/ld+json">{json.dumps(f)}</script>' for f in fichas)
+
+
+def abre(dias, a, b):
+    return {"@type": "OpeningHoursSpecification", "dayOfWeek": dias, "opens": a, "closes": b}
+
+
+class Webs(unittest.TestCase):
+    def test_lee_el_horario(self):
+        f = {"@graph": [{"@type": "NightClub", "openingHoursSpecification": [abre(["https://schema.org/Friday", "Saturday"], "23:00", "06:00:00"), abre("Thursday", "23:30", "05:30"), abre("Monday", "00:00", "00:00")]}]}
+        self.assertEqual(webs.horario("<html>" + pagina(f, f)), "Th 23:30-05:30; Fr,Sa 23:00-06:00")
+        self.assertEqual(webs.horario(pagina({"openingHours": ["Mo-Th 18:00-02:00", "Fr-Sa 18:00-03:30"]})), "Mo-Th 18:00-02:00; Fr-Sa 18:00-03:30")
+
+    def test_lo_que_no_es_de_fiar_no_vale(self):
+        todos = ["Monday", "Friday"]
+        for f in ([{"openingHoursSpecification": abre(todos, "09:00", "17:00")}], [{"openingHoursSpecification": abre(todos, "00:00", "23:59")}],
+                  [{"openingHoursSpecification": abre(todos, "de noche", "06:00")}], [{"openingHours": "Fr <b>23:00-06:00</b>"}], [{"openingHours": {"x": 1}}],
+                  [{"openingHours": "Fr 23:00-06:00"}, {"openingHours": "Sa 22:00-04:00"}], [[]], ["x"]):
+            self.assertIsNone(webs.horario(pagina(*f)), f)
+        self.assertIsNone(webs.horario('<script type="application/ld+json">{"openingHours": </script>'))
+
+    def test_respeta_robots_y_distingue_la_caida(self):
+        class Web(BaseHTTPRequestHandler):
+            def do_GET(self):
+                prohibe = self.path == "/robots.txt" and self.headers["Host"].startswith("localhost")
+                self.send_response(200 if self.path != "/robots.txt" or prohibe else 404)
+                self.end_headers()
+                self.wfile.write(("User-agent: *\nDisallow: /" if prohibe else pagina({"openingHours": "Fr 23:00-06:00"})).encode())
+
+            log_message = lambda *_: None
+
+        s = HTTPServer(("127.0.0.1", 0), Web)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        self.assertEqual(webs.mira(f"http://127.0.0.1:{s.server_port}"), "Fr 23:00-06:00")
+        self.assertIsNone(webs.mira(f"http://localhost:{s.server_port}"))
+        s.shutdown()
+        s.server_close()
+        self.assertIs(webs.mira(f"http://127.0.0.1:{s.server_port}"), False)
 
 
 class Barcelona(unittest.TestCase):
