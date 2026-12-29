@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 
+from shapely import STRtree, box
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
 import generar_locales as g
 
@@ -19,19 +21,40 @@ def local(id, nombre, lon=-3.70, lat=40.42):
 
 class Continuidad(unittest.TestCase):
     def test_conserva_el_id_del_mismo_local(self):
-        ahora = [local("b", "Sala Trueno", lat=40.4205), local("c", "Bar Relámpago")]
-        g.conserva_ids(ahora, [local("a", "Trueno"), local("c", "Bar Relámpago")])
-        self.assertEqual([x["id"] for x in ahora], ["a", "c"])
+        ahora = [local("28b", "Sala Trueno", lat=40.4205), local("28c", "Bar Relámpago")]
+        g.conserva_ids(ahora, [local("28a", "Trueno"), local("28c", "Bar Relámpago")])
+        self.assertEqual([x["id"] for x in ahora], ["28a", "28c"])
 
     def test_no_mezcla_locales_distintos(self):
-        ahora = [local("b", "Sala Trueno", lat=40.45), local("d", "Pub Centella")]
-        g.conserva_ids(ahora, [local("a", "Trueno"), local("c", "Bar Relámpago")])
-        self.assertEqual([x["id"] for x in ahora], ["b", "d"])
+        ahora = [local("28b", "Sala Trueno", lat=40.45), local("28d", "Pub Centella")]
+        g.conserva_ids(ahora, [local("28a", "Trueno"), local("28c", "Bar Relámpago")])
+        self.assertEqual([x["id"] for x in ahora], ["28b", "28d"])
+
+    def test_si_cambia_de_provincia_cambia_de_id(self):
+        ahora = [local("28b", "Sala Trueno")]
+        g.conserva_ids(ahora, [local("45a", "Trueno")])
+        self.assertEqual(ahora[0]["id"], "28b")
 
     def test_no_da_el_mismo_id_a_dos(self):
-        ahora = [local("b", "Sala Trueno"), local("d", "Trueno Club")]
-        g.conserva_ids(ahora, [local("a", "Trueno")])
+        ahora = [local("28b", "Sala Trueno"), local("28d", "Trueno Club")]
+        g.conserva_ids(ahora, [local("28a", "Trueno")])
         self.assertEqual(len({x["id"] for x in ahora}), 2)
+
+
+class Provincias(unittest.TestCase):
+    def situa(self, *sitios):
+        """Un mapa de mentira: Madrid al oeste del meridiano -3 y Guadalajara al este."""
+        m = object.__new__(g.Mapa)
+        m.n_prov, m.arbol_prov = [27, 18], STRtree([box(-4, 40, -3, 41), box(-3, 40, -2, 41)])
+        xs = [{"muni": muni, "lon": lon, "lat": 40.5} for muni, lon in sitios]
+        m.provincias(xs)
+        return [x["prov"] for x in xs]
+
+    def test_manda_el_poligono(self):
+        self.assertEqual(self.situa(("Alcalá", -3.4), ("Azuqueca", -2.8), ("Playa", -1.99)), [27, 18, 18])
+
+    def test_un_pueblo_no_se_parte_en_la_raya(self):
+        self.assertEqual(self.situa(("Raya", -3.02), ("Raya", -3.01), ("Raya", -2.99)), [27, 27, 27])
 
 
 class Cambios(unittest.TestCase):

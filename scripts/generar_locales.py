@@ -1,10 +1,10 @@
-"""Genera los datos de la app en public/datos/:
-  madrid.json / resto.json   locales (Madrid va aparte para que el móvil cargue rápido)
-  zonas.json                 provincias, municipios y barrios
-  barrios.json               polígonos de los barrios
-  fichas.json                precios, horarios y taquillas con su fuente
-  rutas.json                 las rutas de la casa
-  cambios.json               los locales nuevos y los que han desaparecido, comparando con lo que había publicado
+"""Genera los datos de la app en public/datos/, partidos por provincia para que el móvil solo baje lo que mira:
+  28.json        lo que hace falta para el mapa y la lista: locales, ciudades, barrios y fichas con precio
+  28-d.json      lo que solo sale al abrir un local (dirección, web, teléfono…), en el mismo orden
+  28-b.json      polígonos de los barrios, si los tiene
+  espana.json    todas las provincias, ciudades y barrios con cuántos locales tienen, y las rutas de la casa
+  cambios.json   los locales nuevos y los que han desaparecido, comparando con lo que había publicado
+El número es el código de provincia del INE, y con él empieza el identificador de cada local.
 Uso: python3 scripts/generar_locales.py <sitios.parquet> <barrios.parquet> [osm.json [censo.json [--fuerza]]]
 Necesita: pip install pyarrow numpy shapely
 """
@@ -12,6 +12,7 @@ import collections
 import datetime
 import difflib
 import functools
+import glob
 import hashlib
 import json
 import math
@@ -323,7 +324,7 @@ NO_ES_BARRIO = re.compile(r"^((distrito?|districte|seccion|sector|zona) ?\w{0,2}
 
 
 class Mapa:
-    """Municipio y barrio de cada punto."""
+    """Provincia, municipio y barrio de cada punto."""
 
     def __init__(self, ruta):
         t = pq.read_table(ruta, columns=["subtype", "names", "geometry"]).to_pylist()
@@ -332,6 +333,12 @@ class Mapa:
         self.area = [g.area for g in self.g]
         self.arbol = STRtree(self.g)
         self.acierto = {}
+        # Ceuta y Melilla no están con las provincias, sino con las comunidades
+        prov = [(PROVINCIAS.index(n), x["geometry"]) for x in t if x["subtype"] in ("county", "region")
+                for n in re.sub(r"^(Comunidad|Región) de ", "", x["names"]["primary"]).split(" / ") if n in PROVINCIAS]
+        if len({p for p, _ in prov}) < len(PROVINCIAS):
+            sys.exit("Faltan polígonos de provincias")
+        self.n_prov, self.arbol_prov = [p for p, _ in prov], STRtree(from_wkb([g for _, g in prov]))
 
     def situa(self, xs):
         """Pone muni (nombre) y barrios {subtipo: índice del polígono} a cada local."""
@@ -358,6 +365,16 @@ class Mapa:
                 n = norma(self.p[j]["names"]["primary"])
                 if self.p[j]["subtype"] != "locality" and re.search(r"[a-zñ]{3}", n) and not NO_ES_BARRIO.match(n):
                     x["barrios"].setdefault(self.p[j]["subtype"], j)
+
+    def provincias(self, xs):
+        """Pone prov. Un municipio está en una sola: la que más se repite entre sus locales, que en la raya hay polígonos que no casan."""
+        votos, clave = collections.defaultdict(collections.Counter), lambda x: (x["muni"], round(x["lon"]), round(x["lat"]))
+        sitios = points([[x["lon"], x["lat"]] for x in xs])
+        en = dict(self.arbol_prov.query(sitios, predicate="within").T.tolist())
+        for i, x in enumerate(xs):  # los chiringuitos caen a veces en el mar: la más cercana
+            votos[clave(x)][self.n_prov[en[i] if i in en else self.arbol_prov.nearest(sitios[i])]] += 1
+        for x in xs:
+            x["prov"] = votos[clave(x)].most_common(1)[0][0]
 
     def nombres(self, j):
         n = self.p[j]["names"]
@@ -439,23 +456,27 @@ class Censo:
 
 def publicado(sal):
     """Lo que se generó la última vez, para comparar."""
-    lee = lambda n, si_no: json.load(open(r)) if os.path.exists(r := os.path.join(sal, n)) else si_no
-    z, filas = lee("zonas.json", {}), lee("madrid.json", []) + lee("resto.json", [])
-    ciudad = lambda f: z["ciudades"][z["zonas"][f[5]][2]][0]
-    return ([{"id": f[0], "nombre": f[1], "lon": f[3], "lat": f[4], "muni": ciudad(f),
-              "sitio": ", ".join(dict.fromkeys((z["zonas"][f[5]][0], ciudad(f))))} for f in filas],
-            lee("cambios.json", {"nuevos": {}, "cerrados": {}}))
+    antes, previo = [], os.path.join(sal, "cambios.json")
+    for r in sorted(glob.glob(os.path.join(sal, "[0-9][0-9].json"))):
+        d = json.load(open(r))
+        for id, nombre, _, lon, lat, zona, *_ in d["locales"]:
+            barrio, _, c, *_ = d["zonas"][zona]
+            muni = d["ciudades"][c][0]
+            antes.append({"id": id, "nombre": nombre, "lon": lon, "lat": lat, "muni": muni, "sitio": ", ".join(dict.fromkeys((barrio, muni)))})
+    return antes, json.load(open(previo)) if os.path.exists(previo) else {"nuevos": {}, "cerrados": {}}
 
 
 def conserva_ids(todos, antes):
-    """Un local mantiene su identificador aunque la fuente se lo cambie: de él cuelgan favoritos, rutas y chivatazos."""
+    """Un local mantiene su identificador aunque la fuente se lo cambie: de él cuelgan favoritos, rutas y chivatazos.
+    Si cambia de provincia, no: empieza por su código."""
     ids, viejos, rej, n = {x["id"] for x in todos}, {v["id"] for v in antes}, Rejilla(), 0
     for x in todos:
         if x["id"] not in viejos:
             rej.pon(x)
     for v in antes:
         if v["id"] not in ids:
-            x = min((y for y in rej.cerca(v, 600) if y["id"] not in viejos and iguales(v, y)), key=lambda y: metros(v, y), default=None)
+            x = min((y for y in rej.cerca(v, 600) if y["id"] not in viejos and y["id"][:2] == v["id"][:2] and iguales(v, y)),
+                    key=lambda y: metros(v, y), default=None)
             if x:
                 x["id"], n = v["id"], n + 1
     print("Conservan su identificador:", n)
@@ -541,21 +562,17 @@ def principal():
             y["censo"] = "baja"
         print("OSM: da por cerrados", len(duda), "·", ", ".join(y["nombre"] for y in duda.values()))
 
-    # Provincia por código postal; si falta, la del vecino más próximo que lo tenga
+    # Lo que no diga la fuente, como el vecino más próximo que lo tenga
     bien = lambda x: re.fullmatch(r"\d{5}", x["cp"]) and 1 <= int(x["cp"][:2]) <= 52
     ok = [x for x in todos if bien(x) and x["muni"]]
     pos = np.array([[x["lon"] * 0.77, x["lat"]] for x in ok])
     for x in todos:
         v = x if bien(x) and x["muni"] else ok[int(((pos - [x["lon"] * 0.77, x["lat"]]) ** 2).sum(1).argmin())]
-        x["prov"], x["cp_aprox"] = int(v["cp"][:2]) - 1, v["cp"]
-        x["muni"] = x["muni"] or v["muni"]
-        x["cp"] = x["cp"] if bien(x) else ""
-    # Un municipio está en una sola provincia: la que más se repite entre sus locales
-    votos = collections.defaultdict(collections.Counter)
+        x["muni"], x["cp_aprox"] = x["muni"] or v["muni"], v["cp"]
+    mapa.provincias(todos)
     for x in todos:
-        votos[x["muni"], round(x["lon"]), round(x["lat"])][x["prov"]] += 1
-    for x in todos:
-        x["prov"] = votos[x["muni"], round(x["lon"]), round(x["lat"])].most_common(1)[0][0]
+        cod = f"{x['prov'] + 1:02d}"
+        x["id"], x["cp"] = cod + x["id"][:10], x["cp"] if bien(x) and x["cp"].startswith(cod) else ""  # si es de otra, está mal copiado
 
     # Fichas con precio, horario y taquilla
     def casa(busca, cp):
@@ -583,68 +600,83 @@ def principal():
     fichas = {x["id"]: f for x, f in fichas}
     rutas = [{"nombre": r["nombre"], "texto": r["texto"], "paradas": [x["id"] for x in xs]} for r, xs in rutas]
 
-    # Zonas: barrios en las ciudades grandes, el municipio entero en el resto
-    por_muni = collections.defaultdict(list)
+    # Zonas: barrios en las ciudades grandes, el municipio entero en el resto. Se numeran dentro de cada provincia
+    por_muni, provincias = collections.defaultdict(list), collections.defaultdict(lambda: {"ciudades": [], "zonas": [], "barrios": []})
     for x in todos:
-        por_muni[x["muni"], x["prov"]].append(x)
-    ciudades, zonas, poligonos = [], [], []
-    for (muni, prov), xs in sorted(por_muni.items(), key=lambda t: -len(t[1])):
-        ic = len(ciudades)
-        ciudades.append([muni, prov])
+        por_muni[x["prov"], x["muni"]].append(x)
+    for (prov, muni), xs in sorted(por_muni.items(), key=lambda t: -len(t[1])):
+        d = provincias[prov]
         orden = ("microhood", "neighborhood", "macrohood") if muni in ("Madrid", "Barcelona") else ("neighborhood", "macrohood", "microhood")
         grupos = collections.defaultdict(list)
         for x in xs:
             grupos[next((x["barrios"][s] for s in orden if s in x["barrios"]), None)].append(x)
         if len(xs) < 40 or len(grupos) < 4 or len(grupos[None]) > len(xs) * 0.5:
             grupos = {None: xs}
+        de_la_ciudad = []
         for j, ys in sorted(grupos.items(), key=lambda t: -len(t[1])):
             if not ys:
                 continue
             oficial = en_castellano(mapa.p[j]["names"]) if j is not None else None
             nombre = (APODOS.get(oficial, oficial) if muni == "Madrid" else oficial) if oficial else (muni if len(grupos) == 1 else f"{muni}, otras zonas")
             nombre = nombre[0].upper() + nombre[1:]
-            iz = len(zonas)
-            zonas.append([nombre, oficial if oficial and oficial.lower() != nombre.lower() else 0, ic, int(j is not None),
-                          round(float(np.median([y["lon"] for y in ys])), 4), round(float(np.median([y["lat"] for y in ys])), 4)])
+            iz = len(d["zonas"]) + len(de_la_ciudad)
+            de_la_ciudad.append([nombre, oficial if oficial and oficial.lower() != nombre.lower() else 0, len(d["ciudades"]), int(j is not None),
+                                 round(float(np.median([y["lon"] for y in ys])), 4), round(float(np.median([y["lat"] for y in ys])), 4), len(ys)])
             for y in ys:
                 y["zona"] = iz
             if j is not None:
-                g = mapa.g[j].simplify(0.00006 if muni == "Madrid" else 0.0003)
-                poligonos.append({"type": "Feature", "id": iz, "properties": {}, "geometry": mapping(g)})
+                g = mapping(mapa.g[j].simplify(0.00006 if muni == "Madrid" else 0.0003))
+                d["barrios"].append({"type": "Feature", "id": (prov + 1) * 1000 + iz, "properties": {},
+                                     "geometry": {"type": g["type"], "coordinates": redondea(g["coordinates"])}})
+        d["ciudades"].append([muni, *de_la_ciudad[0][4:6], len(xs)])  # en el mapa, donde más noche tiene
+        d["zonas"] += de_la_ciudad
 
     # Delante, los que se conocen mejor: esos ganan sitio en el mapa
     todos.sort(key=lambda x: (x.get("censo") in CENSO[5:], -x["conf"] - 0.5 * (x.get("censo") in CENSO[:4])))
     if len({x["id"] for x in todos}) != len(todos):
         sys.exit("Hay identificadores repetidos: alarga el recorte de id")
-    filas = {True: [], False: []}
-    for x in todos:
-        f = [x["id"], x["nombre"], TIPOS.index(x["tipo"]), x["lon"], x["lat"], x["zona"], x["dir"], x["cp"], x["web"], x["tel"],
-             x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"], x["musica"], x["ofrece"], x["horario"] and x["edicion"],
-             "censo" in x and CENSO.index(x["censo"]) + 1]
-        f = [0 if v in (None, "", [], False) and i > 5 else v for i, v in enumerate(f)]
-        while f[-1] == 0 and len(f) > 6:
-            f.pop()
-        filas[PROVINCIAS[x["prov"]] == "Madrid"].append(f)
-
-    def redondea(c):
-        return [round(v, 5) for v in c] if isinstance(c[0], float) else [redondea(v) for v in c]
-    for p in poligonos:
-        p["geometry"] = {"type": p["geometry"]["type"], "coordinates": redondea(p["geometry"]["coordinates"])}
+    c = cambios(todos, antes, previo, datetime.date.today())
 
     os.makedirs(sal, exist_ok=True)
-    escribe = lambda n, d: json.dump(d, open(os.path.join(sal, n), "w"), ensure_ascii=False, separators=(",", ":"))
-    escribe("madrid.json", filas[True])
-    escribe("resto.json", filas[False])
-    escribe("zonas.json", {"tipos": TIPOS, "provincias": PROVINCIAS, "ciudades": ciudades, "zonas": zonas,
-                          "censo": censo and {"clases": CENSO, "fecha": censo.fecha}})
-    escribe("barrios.json", {"type": "FeatureCollection", "features": poligonos})
-    escribe("fichas.json", {"consultado": org["consultado"], "fichas": fichas})
-    escribe("rutas.json", rutas)
-    escribe("cambios.json", cambios(todos, antes, previo, datetime.date.today()))
-    print(len(todos), "locales;", len(filas[True]), "en Madrid;", len(fichas), "con ficha;",
-          sum(1 for x in todos if x["horario"]), "con horario OSM;", len(poligonos), "barrios en",
-          len({zonas[p["id"]][2] for p in poligonos}), "ciudades")
+    for r in glob.glob(os.path.join(sal, "*.json")):
+        os.remove(r)
+    escribe = lambda n, d: json.dump(d, open(os.path.join(sal, n + ".json"), "w"), ensure_ascii=False, separators=(",", ":"))
+    espana = {}
+    for prov, d in sorted(provincias.items()):
+        xs, cod, barrios = [x for x in todos if x["prov"] == prov], f"{prov + 1:02d}", d.pop("barrios")
+        espana[cod] = {"nombre": PROVINCIAS[prov], "caja": [f(x[k] for x in xs) for f, k in ((min, "lon"), (min, "lat"), (max, "lon"), (max, "lat"))],
+                       "ciudades": d["ciudades"], "zonas": [solo_ciudad(z, d["ciudades"]) for z in d["zonas"]]}
+        version = hashlib.sha1("".join(x["id"] for x in xs).encode()).hexdigest()[:8]  # las dos listas van en el mismo orden
+        escribe(cod, {"version": version, "nombre": PROVINCIAS[prov], **d, "fichas": {x["id"]: fichas[x["id"]] for x in xs if x["id"] in fichas}, "locales": [
+            fila([x["id"], x["nombre"], TIPOS.index(x["tipo"]), x["lon"], x["lat"], x["zona"], x["horario"], x["musica"], x["ofrece"],
+                  "censo" in x and CENSO.index(x["censo"]) + 1, int(x["id"] in c["nuevos"])], 6) for x in xs]})
+        escribe(cod + "-d", {"version": version, "locales": [
+            fila([x["dir"], x["cp"], x["web"], x["tel"], x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"] and x["edicion"]]) for x in xs]})
+        if barrios:
+            escribe(cod + "-b", {"type": "FeatureCollection", "features": barrios})
+    escribe("espana", {"tipos": TIPOS, "clases": CENSO, "censo": censo and censo.fecha, "consultado": org["consultado"], "rutas": rutas, "provincias": espana})
+    escribe("cambios", c)
+    print(len(todos), "locales;", sum(PROVINCIAS[x["prov"]] == "Madrid" for x in todos), "en Madrid;", len(fichas), "con ficha;",
+          sum(1 for x in todos if x["horario"]), "con horario OSM;", sum(z[3] for d in provincias.values() for z in d["zonas"]), "barrios en",
+          len({(p, z[2]) for p, d in provincias.items() for z in d["zonas"] if z[3]}), "ciudades")
     print(collections.Counter(x["tipo"] for x in todos).most_common())
+
+
+def redondea(c):
+    return [round(v, 5) for v in c] if isinstance(c[0], float) else [redondea(v) for v in c]
+
+
+def solo_ciudad(z, ciudades):
+    """En el índice, una zona que es la ciudad entera va solo con el número de la ciudad."""
+    return z[2] if [z[0], z[6]] == [ciudades[z[2]][0], ciudades[z[2]][3]] else z
+
+
+def fila(f, fijas=0):
+    """Los huecos van como 0 y los del final no van."""
+    f = [0 if v in (None, "", [], False) and i >= fijas else v for i, v in enumerate(f)]
+    while len(f) > fijas and f[-1] == 0:
+        f.pop()
+    return f
 
 
 if __name__ == "__main__":

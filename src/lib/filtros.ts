@@ -1,12 +1,17 @@
-import { estado, trasnocha } from './horario'
+import type { Lugares } from './datos'
+import { trasnocha } from './horario'
 import { bebida, medio, tienePrecio } from './precio'
 import type { Local, Tipo } from './tipos'
 
 export interface Filtros {
+  /** Barrios o municipios, por su número. */
+  zonas: number[]
   tipos: Tipo[]
   musica: string[]
   ofrece: string[]
   abierto: boolean
+  /** Con `abierto`, también los que podrían estarlo porque no se sabe su horario. */
+  quiza: boolean
   tarde: boolean
   conPrecio: boolean
   nuevo: boolean
@@ -15,14 +20,14 @@ export interface Filtros {
 }
 
 export const SIN_FILTROS: Filtros = {
-  tipos: [], musica: [], ofrece: [], abierto: false, tarde: false, conPrecio: false, nuevo: false, copaMax: null, entradaMax: null,
+  zonas: [], tipos: [], musica: [], ofrece: [], abierto: false, quiza: false, tarde: false, conPrecio: false, nuevo: false, copaMax: null, entradaMax: null,
 }
 
 export const cuantos = (f: Filtros) =>
-  f.tipos.length + f.musica.length + f.ofrece.length + +f.abierto + +f.tarde + +f.conPrecio + +f.nuevo + +(f.copaMax !== null) + +(f.entradaMax !== null)
+  +(f.zonas.length > 0) + f.tipos.length + f.musica.length + f.ofrece.length + +f.abierto + +f.tarde + +f.conPrecio + +f.nuevo + +(f.copaMax !== null) + +(f.entradaMax !== null)
 
-/** `ahora` recibe la longitud porque Canarias va una hora por detrás. */
-export function pasa(l: Local, f: Filtros, ahora: (lon: number) => number): boolean {
+/** Mira todo menos la zona y si está abierto: eso cambia con el mapa y con la hora, y va aparte. */
+export function pasa(l: Local, f: Filtros): boolean {
   if (f.tipos.length && !f.tipos.includes(l.tipo)) return false
   if (f.musica.length && !f.musica.some((m) => l.musica.includes(m))) return false
   if (f.ofrece.length && !f.ofrece.every((o) => l.ofrece.includes(o))) return false
@@ -36,9 +41,15 @@ export function pasa(l: Local, f: Filtros, ahora: (lon: number) => number): bool
     const e = l.precios.entrada
     if (!e || e.rango[0] > f.entradaMax) return false
   }
-  if (f.tarde && !trasnocha(l)) return false
-  if (f.abierto && !estado(l.horario, ahora(l.lon))?.abierto) return false
-  return true
+  return !f.tarde || trasnocha(l)
+}
+
+/** «Malasaña», «Barcelona» si están todos sus barrios o «3 zonas». */
+export function nombreZonas(puestas: number[], { zonas, ciudades }: Lugares): string {
+  const primera = zonas[puestas[0]]
+  if (puestas.length === 1) return primera?.nombre ?? '1 zona'
+  const deLaCiudad = Object.values(zonas).filter((z) => z.ciudad === primera?.ciudad)
+  return deLaCiudad.length === puestas.length && deLaCiudad.every((z) => puestas.includes(z.i)) ? ciudades[primera.ciudad].nombre : `${puestas.length} zonas`
 }
 
 export const norma = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

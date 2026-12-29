@@ -19,11 +19,11 @@ function cuentas(paradas: Local[]) {
 
 const plural = (n: number) => `${n} ${n === 1 ? 'parada' : 'paradas'}`
 
-function Resumen({ paradas }: { paradas: Local[] }) {
-  if (!paradas.length) return <small>Sin paradas todavía</small>
+function Resumen({ paradas, n }: { paradas: Local[]; n: number }) {
+  if (!n) return <small>Sin paradas todavía</small>
   const m = largo(paradas.map(punto))
   const { total } = cuentas(paradas)
-  return <small>{plural(paradas.length)}{m > 0 && ` · ${minutosAPie(m)} min a pie`}{total > 0 && <> · desde <b>{euros([total, total])}</b></>}</small>
+  return <small>{plural(n)}{m > 0 && ` · ${minutosAPie(m)} min a pie`}{total > 0 && <> · desde <b>{euros([total, total])}</b></>}</small>
 }
 
 export function Rutas({ mias, casa, busca, alAbrir, alNueva }: {
@@ -40,7 +40,7 @@ export function Rutas({ mias, casa, busca, alAbrir, alNueva }: {
         <>
           <h3>Las tuyas</h3>
           <ul className="rejilla corta">
-            {mias.map((r) => <li key={r.id}><button onClick={() => alAbrir(`/rutas/${r.id}`)}><b>{r.nombre}</b><Resumen paradas={busca(r.paradas)} /></button></li>)}
+            {mias.map((r) => <li key={r.id}><button onClick={() => alAbrir(`/rutas/${r.id}`)}><b>{r.nombre}</b><Resumen paradas={busca(r.paradas)} n={r.paradas.length} /></button></li>)}
           </ul>
         </>
       )}
@@ -51,7 +51,7 @@ export function Rutas({ mias, casa, busca, alAbrir, alNueva }: {
             <button onClick={() => alAbrir(caminoRuta(r))}>
               <strong className="neon">{r.nombre}</strong>
               <em>{r.texto}</em>
-              <Resumen paradas={busca(r.paradas)} />
+              <Resumen paradas={busca(r.paradas)} n={r.paradas.length} />
             </button>
           </li>
         ))}

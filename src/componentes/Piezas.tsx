@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Component, useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { etiqueta } from '../lib/frases'
 import { euros } from '../lib/precio'
@@ -36,6 +36,21 @@ export function Ventana({ titulo, alCerrar, children, pie, fija }: {
       </div>
     </dialog>
   )
+}
+
+/** Si el mapa no arranca (un móvil sin WebGL, un corte al bajarlo), la lista, los barrios y las rutas siguen en pie. */
+export class Red extends Component<{ children: ReactNode }, { roto: boolean }> {
+  state = { roto: false }
+  static getDerivedStateFromError() { return { roto: true } }
+  render() {
+    if (!this.state.roto) return this.props.children
+    return (
+      <div className="mapa roto">
+        <p>El mapa se ha quedado dormido en un sofá. Tira de barrios y de buscador.</p>
+        <button className="boton" onClick={() => location.reload()}>Despertarlo</button>
+      </div>
+    )
+  }
 }
 
 export function Vacio({ titulo, texto, children }: { titulo: string; texto: string; children?: ReactNode }) {

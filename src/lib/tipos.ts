@@ -76,18 +76,10 @@ export interface Local {
   lon: number
   lat: number
   zona: number
-  dir: string
-  cp: string
-  web?: string
-  tel?: string
-  ig?: string
-  fb?: string
   precios: Partial<Record<Concepto, Precio>>
   incluye?: number
   horario?: string
   origenHorario?: Origen
-  /** Año de la última edición en OpenStreetMap, si el horario sale de ahí. */
-  anoHorario?: number
   censo?: Censo
   /** Lleva poco en el mapa. */
   nuevo?: boolean
@@ -105,10 +97,14 @@ export interface Zona {
   ciudad: number
   esBarrio: boolean
   punto: Punto
+  /** Cuántos locales tiene. */
+  n: number
 }
 
 export interface Ciudad {
   i: number
   nombre: string
   provincia: string
+  punto: Punto
+  n: number
 }

@@ -103,9 +103,16 @@ export const nocheDe = (ahora: number) => Math.floor(((ahora + SEMANA - 360) % S
 
 /** Hora a la que cierra como tarde cada clase de local en Madrid, por la Orden de 21 de abril de 2022. */
 const TOPE = { discoteca: 330, sala: 330, espectaculo: 330, copas: 180, bar: 120 }
+const limite = (censo: keyof typeof TOPE, noche: number) => TOPE[censo] + (noche === 4 || noche === 5 ? 30 : 0) // viernes y sábado, media hora más
 export function tope(censo: Censo | undefined, noche = 0): string | null {
-  if (!censo || censo === 'cerrado' || censo === 'baja') return null
-  return hora(TOPE[censo] + (noche === 4 || noche === 5 ? 30 : 0)) // viernes y sábado, media hora más
+  return !censo || censo === 'cerrado' || censo === 'baja' ? null : hora(limite(censo, noche))
+}
+
+/** Sin saber su horario, si a esta hora podría estar abierto: de mediodía a cuando cierra como tarde o, si no se sabe, a las seis. */
+export function podria({ horario, censo }: Pick<Local, 'horario' | 'censo'>, ahora: number): boolean {
+  if (horario || censo === 'cerrado' || censo === 'baja') return false
+  const m = ahora % DIA
+  return m >= DIA / 2 || m < (censo ? limite(censo, nocheDe(ahora)) : 360)
 }
 
 /** Si alguna noche aguanta hasta las cinco o, sin saber su horario, si puede hacerlo. */

@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Barrios } from './componentes/Barrios'
 import { Chivato } from './componentes/Chivato'
-import { Coctel, Logo } from './componentes/Coctel'
+import { Logo } from './componentes/Coctel'
 import { CabeceraFicha, Ficha } from './componentes/Ficha'
-import { Filtros } from './componentes/Filtros'
+import { Filtros, PARTES, rotuloParte } from './componentes/Filtros'
+import type { Parte } from './componentes/Filtros'
 import { asoma, Hoja } from './componentes/Hoja'
 import type { Altura } from './componentes/Hoja'
 import { Icono } from './componentes/Iconos'
@@ -11,22 +12,21 @@ import type { NombreIcono } from './componentes/Iconos'
 import { Ausentes, Lista } from './componentes/Lista'
 import type { Contexto } from './componentes/Lista'
 import type { MandoMapa } from './componentes/Mapa'
-import { Vacio } from './componentes/Piezas'
+import { Red, Vacio } from './componentes/Piezas'
 import { Portero } from './componentes/Portero'
 import { Ruleta } from './componentes/Ruleta'
 import { AlaRuta, caminoRuta, DetalleRuta, NombreRuta, Rutas } from './componentes/Rutas'
 import { Yo } from './componentes/Yo'
 import { useTodo } from './lib/carga'
 import type { Todo } from './lib/carga'
-import { completa } from './lib/datos'
-import { cuantos, norma, parecido, pasa, SIN_FILTROS } from './lib/filtros'
-import { CARGA, etiqueta, fraseBarrio, PECADO, PERDON, TIPO, VACIO } from './lib/frases'
-import { estado } from './lib/horario'
+import { codigoDe, completa, provinciaDe, TODAS } from './lib/datos'
+import { cuantos, nombreZonas, norma, parecido, pasa, SIN_FILTROS } from './lib/filtros'
+import { CARGA, fraseBarrio, fraseEstado, PECADO, PERDON, VACIO } from './lib/frases'
+import { estado, podria } from './lib/horario'
 import { bajaGente, hayNube } from './lib/nube'
 import { comparte, useAhora, useCamino, useMedia } from './lib/pantalla'
 import { gasto, tienePrecio } from './lib/precio'
 import { metros } from './lib/ruta'
-import { TIPOS } from './lib/tipos'
 import type { Local, Punto, Resumen, Ruta } from './lib/tipos'
 import { useUsuario } from './lib/usuario'
 import { vistaInicial } from './lib/vista'
@@ -37,10 +37,12 @@ const Mapa = lazy(() => import('./componentes/Mapa'))
 const PESTANAS: [camino: string, nombre: string, icono: NombreIcono][] = [
   ['/', 'Mapa', 'mapa'], ['/barrios', 'Barrios', 'barrios'], ['/rutas', 'Rutas', 'ruta'], ['/pecados', 'Pecados', 'corazon'], ['/yo', 'Yo', 'yo'],
 ]
-const MUSICA_RAPIDA = ['reguetón', 'comercial', 'techno', 'house', 'rock', 'indie', 'latina', 'jazz y blues']
 const PASE = 'radar-de-copas:18'
 const NAV = 60
-const MADRID = 0
+const MADRID = 28000
+/** Desde este zoom se bajan los locales de lo que se ve. Más lejos bastan los recuentos, salvo que haya filtros. */
+const CERCA = 9
+const CIUDADES = 40
 
 /** Lo que queda de mapa a la vista. */
 function huecoDe(ancho: boolean, conChips: boolean, altura: Altura): Hueco {
@@ -50,8 +52,8 @@ function huecoDe(ancho: boolean, conChips: boolean, altura: Altura): Hueco {
 }
 
 export default function App() {
-  const { todo, error, reintenta } = useTodo()
-  if (!todo) return <Espera error={error} reintenta={reintenta} />
+  const todo = useTodo()
+  if (!todo.locales.length) return <Espera error={todo.fallan.length > 0} reintenta={todo.reintenta} />
   return <Noche todo={todo} />
 }
 
@@ -73,10 +75,20 @@ function Espera({ error, reintenta }: { error: boolean; reintenta: () => void })
 }
 
 type Orden = 'fama' | 'barato' | 'cerca'
-type Dialogo = 'filtros' | 'chivato' | 'a-la-ruta' | 'nueva-ruta' | 'renombra' | null
+type Dialogo = 'filtros' | Parte | 'chivato' | 'a-la-ruta' | 'nueva-ruta' | 'renombra' | null
+
+/** Ids de los que cumplen algo. Mientras no cambie ninguno es el mismo conjunto: así no se repinta el mapa cada minuto. */
+function useConjunto(locales: Local[], cumple: (l: Local) => boolean): Set<string> {
+  const previo = useRef(new Set<string>())
+  return useMemo(() => {
+    const s = new Set(locales.filter(cumple).map((l) => l.id))
+    const igual = s.size === previo.current.size && [...s].every((id) => previo.current.has(id))
+    return igual ? previo.current : (previo.current = s)
+  }, [locales, cumple])
+}
 
 function Noche({ todo }: { todo: Todo }) {
-  const { lugares, fichas, entero, cambios } = todo
+  const { lugares, fichas, espana, cambios, pide: pideProvincias, pidePoligonos } = todo
   const hayNuevos = Object.keys(cambios.nuevos).length > 0
   const { camino, ir, atras } = useCamino()
   const u = useUsuario()
@@ -86,7 +98,6 @@ function Noche({ todo }: { todo: Todo }) {
   const [gente, setGente] = useState<Map<string, Resumen>>()
   const [filtros, setFiltros] = useState(SIN_FILTROS)
   const [busca, setBusca] = useState('')
-  const [zona, setZona] = useState<number | null>(null)
   const [ciudad, setCiudad] = useState(MADRID)
   const [vista, setVista] = useState<Vista>(() => vistaInicial(innerWidth, innerHeight, huecoDe(ancho, true, 'baja')))
   const [yo, setYo] = useState<Punto | null>(null)
@@ -130,24 +141,52 @@ function Noche({ todo }: { todo: Todo }) {
     return null
   }, [fondo, idFondo, idsFondo, rutas])
   const paradas = useMemo(() => (ruta ? deIds(ruta.paradas) : null), [ruta, deIds])
+  const abiertos = useConjunto(locales, useCallback((l) => estado(l.horario, ahora(l.lon))?.abierto ?? false, [ahora]))
+  const dudosos = useConjunto(locales, useCallback((l) => podria(l, ahora(l.lon)), [ahora]))
   const pestana = fondo === 'r' ? 'rutas' : fondo
   const abre = useCallback((x: string) => ir(`/g/${x}`, location.hash.startsWith('#/g/')), [ir])
   const cierra = useCallback(() => atras('/'), [atras])
 
-  // ---- Mapa y lista
+  // ---- Mapa y lista: primero lo que cumple los filtros, luego lo que está abierto y por último la zona
   const pide = useDeferredValue(filtros)
-  const visibles = useMemo(() => locales.filter((l) => pasa(l, pide, ahora)), [locales, pide, ahora])
-  const enMapa = useMemo(
-    () => (paradas ? [] : pestana === 'pecados' ? deIds(favoritos) : visibles), // las paradas de una ruta van con su número
-    [paradas, pestana, deIds, favoritos, visibles],
+  const valen = useMemo(() => (cuantos({ ...pide, abierto: false, zonas: [] }) ? locales.filter((l) => pasa(l, pide)) : locales), [locales, pide])
+  const deAhora = useMemo(
+    () => (pide.abierto ? valen.filter((l) => abiertos.has(l.id) || (pide.quiza && dudosos.has(l.id))) : valen),
+    [valen, pide.abierto, pide.quiza, abiertos, dudosos],
   )
+  const visibles = useMemo(() => (pide.zonas.length ? deAhora.filter((l) => pide.zonas.includes(l.zona)) : deAhora), [deAhora, pide.zonas])
+  const enVista = useCallback((l: Local) => l.lon >= vista[0] && l.lat >= vista[1] && l.lon <= vista[2] && l.lat <= vista[3], [vista])
+
+  const activos = cuantos(filtros)
+  const lejos = vista[4] < CERCA && !activos
+  /** Provincias que asoman por la vista. */
+  const cruzan = useMemo(() => {
+    if (!espana) return Object.keys(todo.hay)
+    return espana.provincias.filter(({ caja: [o, s, e, n] }) => o <= vista[2] && s <= vista[3] && e >= vista[0] && n >= vista[1]).map((p) => p.codigo)
+  }, [espana, todo.hay, vista])
+  const cerca = vista[4] < CERCA ? '' : cruzan.join()
+  const enMapa = useMemo(() => {
+    if (paradas) return [] // van con su número
+    if (pestana === 'pecados') return deIds(favoritos)
+    const si = new Set(cerca.split(','))
+    return visibles.filter((l) => si.has(provinciaDe(l.id)))
+  }, [paradas, pestana, deIds, favoritos, visibles, cerca])
+  /** Cuántos hay en cada zona. Sin nada filtrado lo dice el índice, aunque sus locales no hayan bajado. */
+  const recuento = useMemo(() => {
+    const n = new Map<number, number>()
+    if (paradas) return n
+    if (pestana !== 'pecados' && deAhora === locales) for (const z of Object.values(lugares.zonas)) n.set(z.i, z.n)
+    else for (const l of pestana === 'pecados' ? enMapa : deAhora) n.set(l.zona, (n.get(l.zona) ?? 0) + 1)
+    return n
+  }, [paradas, pestana, deAhora, locales, lugares, enMapa])
+
   const q = useDeferredValue(norma(busca.trim()))
   const hallado = useMemo(() => {
     if (q.length < 2) return null
     const de = <T,>(xs: T[], texto: (x: T) => string, max: number) =>
       xs.map((x) => ({ x, p: parecido(texto(x), q) })).filter((r) => r.p).sort((a, b) => b.p - a.p).slice(0, max)
-    const barrios = de(lugares.zonas.filter((z) => z.esBarrio), (z) => `${z.nombre} ${z.oficial ?? ''}`.trim(), 5)
-    const ciudades = de(lugares.ciudades, (c) => c.nombre, 4)
+    const barrios = de(Object.values(lugares.zonas).filter((z) => z.esBarrio), (z) => `${z.nombre} ${z.oficial ?? ''}`.trim(), 5)
+    const ciudades = de(Object.values(lugares.ciudades), (c) => c.nombre, 4)
     return {
       sitios: [
         ...barrios.map(({ x, p }) => ({ p, i: x.i, barrio: true, nombre: x.nombre, de: lugares.ciudades[x.ciudad].nombre })),
@@ -156,17 +195,34 @@ function Noche({ todo }: { todo: Todo }) {
       locales: de(locales, (l) => l.nombre, 60).map((r) => r.x),
     }
   }, [q, locales, lugares])
+
+  // Los locales que hacen falta para lo que se está viendo
+  const hacenFalta = useMemo(() => {
+    const ids = lugar === 'g' ? [id] : ruta ? ruta.paradas : pestana === 'pecados' ? favoritos
+      : pestana === 'rutas' ? rutas.flatMap((r) => r.paradas) : pestana === 'yo' ? aportes.map((a) => a.local_id) : []
+    const codigos = q.length > 1 ? TODAS : [
+      ...ids.map(provinciaDe), ...filtros.zonas.map(codigoDe), ...(pestana === 'barrios' ? [codigoDe(ciudad)] : []), ...(pestana === '' && !lejos ? cruzan : []),
+    ]
+    return [...new Set(codigos)].filter((c) => TODAS.includes(c)).join()
+  }, [lugar, id, ruta, pestana, favoritos, rutas, aportes, q, filtros.zonas, ciudad, lejos, cruzan])
+  useEffect(() => { if (hacenFalta) pideProvincias(hacenFalta.split(',')) }, [hacenFalta, pideProvincias, todo.intento])
+  useEffect(() => { if (cerca) pidePoligonos(cerca.split(',')) }, [cerca, pidePoligonos, todo.intento])
+  const faltan = hacenFalta.split(',').filter((x) => x && !(x in todo.hay))
+  const llegando = (faltan.length > 0 || !espana) && <Llegando falla={faltan.some((x) => todo.fallan.includes(x))} reintenta={todo.reintenta} />
+
   const lista = useMemo(() => {
-    const dentro = visibles.filter(
-      zona !== null ? (l) => l.zona === zona : (l) => l.lon >= vista[0] && l.lat >= vista[1] && l.lon <= vista[2] && l.lat <= vista[3],
-    )
+    if (lejos) return []
+    const dentro = pide.zonas.length ? visibles : visibles.filter(enVista)
     if (orden === 'barato') {
       return dentro.filter(tienePrecio).sort((a, b) => gasto(a)! - gasto(b)!).concat(dentro.filter((l) => !tienePrecio(l)))
     }
     if (orden === 'cerca' && yo) return dentro.toSorted((a, b) => metros(yo, [a.lon, a.lat]) - metros(yo, [b.lon, b.lat]))
-    const peso = (l: Local) => +(estado(l.horario, ahora(l.lon))?.abierto ?? false) * 2 + +tienePrecio(l)
+    const peso = (l: Local) => +abiertos.has(l.id) * 2 + +tienePrecio(l)
     return dentro.map((l) => ({ l, p: peso(l) })).sort((a, b) => b.p - a.p).map((x) => x.l)
-  }, [visibles, zona, vista, orden, yo, ahora])
+  }, [lejos, visibles, pide.zonas, enVista, orden, yo, abiertos])
+  /** Lo que se ve en el mapa, aunque haya una zona elegida. */
+  const aqui = useMemo(() => valen.filter(enVista), [valen, enVista])
+  const abiertosAqui = useMemo(() => aqui.filter((l) => abiertos.has(l.id)).length, [aqui, abiertos])
 
   // ---- Dónde está el hueco del mapa
   const conChips = pestana === '' && !elegido
@@ -188,11 +244,14 @@ function Noche({ todo }: { todo: Todo }) {
     if (m && pedido.current) alMapa(pedido.current)
   }, [alMapa])
 
+  // Al bajar la hoja asoma más mapa. Al subirla no se quita nada: la lista es la de lo que se estaba mirando
+  useEffect(() => { if (altura === 'baja') mando.current?.mira() }, [altura])
+
   // Cada pantalla abre la hoja a su altura; al cerrar una ficha vuelve a la que tenía
   const antes = useRef<Altura | null>(null)
   useEffect(() => {
     antes.current = null
-    setAltura(pestana === '' ? (zona === null ? 'baja' : 'media') : pestana === 'barrios' || pestana === 'yo' ? 'alta' : 'media')
+    setAltura(pestana === '' ? (filtros.zonas.length || filtros.abierto ? 'media' : 'baja') : pestana === 'barrios' || pestana === 'yo' ? 'alta' : 'media')
   }, [pestana])
   const abierto = elegido?.id
   useEffect(() => {
@@ -211,25 +270,36 @@ function Noche({ todo }: { todo: Todo }) {
     if (paradas?.length && !abierto) alMapa((m) => m.encuadra(paradas.map((l) => [l.lon, l.lat]), 16, 74))
   }, [claveRuta, paradas?.length, abierto])
 
+  const sinZona = useCallback(() => setFiltros((f) => (f.zonas.length ? { ...f, zonas: [] } : f)), [])
   const vaZona = useCallback((i: number) => {
-    setZona(i)
+    setFiltros((f) => ({ ...f, zonas: [i] }))
     setBusca('')
     ir('/')
     setAltura('media')
-    alMapa((m) => {
-      const poligono = todo.barrios.features.find((f) => f.id === i)
-      const puntos = poligono ? (poligono.geometry as GeoJSON.Polygon).coordinates.flat(poligono.geometry.type === 'Polygon' ? 1 : 2) as Punto[]
-        : todo.locales.filter((l) => l.zona === i).map((l): Punto => [l.lon, l.lat])
-      m.encuadra(puntos.length ? puntos : [lugares.zonas[i].punto], 15.5)
-    })
-  }, [ir, todo, lugares, alMapa])
+  }, [ir])
   const vaCiudad = useCallback((i: number) => {
-    setZona(null)
+    sinZona()
     setBusca('')
     ir('/')
     setAltura('baja')
-    alMapa((m) => m.encuadra(lugares.zonas.filter((z) => z.ciudad === i).map((z) => z.punto), 13.4))
-  }, [ir, lugares, alMapa])
+    alMapa((m) => m.encuadra(Object.values(lugares.zonas).filter((z) => z.ciudad === i).map((z) => z.punto), 13.4))
+  }, [ir, lugares, alMapa, sinZona])
+  const encuadraZonas = () => alMapa((m) => {
+    const puntos = filtros.zonas.flatMap((i): Punto[] => {
+      const g = todo.barrios.find((f) => f.id === i)?.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon | undefined
+      if (g) return (g.type === 'Polygon' ? g.coordinates : g.coordinates.flat()).flat() as Punto[]
+      return todo.locales.filter((l) => l.zona === i).map((l) => [l.lon, l.lat])
+    })
+    m.encuadra(puntos.length ? puntos : filtros.zonas.map((i) => lugares.zonas[i].punto), 15.5)
+  })
+  // El mapa va a las zonas elegidas, se elijan donde se elijan
+  useEffect(() => { if (filtros.zonas.length) encuadraZonas() }, [filtros.zonas])
+
+  /** Lo que está abierto ahora en lo que se ve del mapa. */
+  const alternaAbiertos = () => {
+    setFiltros((f) => (f.abierto ? { ...f, abierto: false, quiza: false } : { ...f, abierto: true, zonas: [] }))
+    setAltura(filtros.abierto ? 'baja' : 'media')
+  }
 
   const dondeEstoy = () => {
     if (!navigator.geolocation) return avisa('Este móvil no sabe ni dónde está.')
@@ -237,7 +307,7 @@ function Noche({ todo }: { todo: Todo }) {
       ({ coords }) => {
         const aqui: Punto = [coords.longitude, coords.latitude]
         setYo(aqui)
-        setZona(null)
+        sinZona()
         setOrden('cerca')
         alMapa((m) => m.encuadra([aqui], 15.5))
       },
@@ -249,8 +319,8 @@ function Noche({ todo }: { todo: Todo }) {
   /** Sale uno de los que se ven: mejor si está abierto y, si no, si al menos se sabe el precio. */
   const sortea = () => {
     const con = (f: (l: Local) => boolean) => { const r = lista.filter(f); return r.length > 1 ? r : null }
-    const entre = con((l) => estado(l.horario, ahora(l.lon))?.abierto ?? false) ?? con(tienePrecio) ?? lista
-    if (!entre.length) return avisa('Aquí no hay nada que sortear. Mueve el mapa.')
+    const entre = con((l) => abiertos.has(l.id)) ?? con(tienePrecio) ?? lista
+    if (!entre.length) return avisa(lejos ? 'Acércate a una ciudad y lo sorteamos.' : 'Aquí no hay nada que sortear. Mueve el mapa.')
     setSorteo({ entre, sale: entre[Math.floor(Math.random() * entre.length)] })
   }
 
@@ -273,9 +343,8 @@ function Noche({ todo }: { todo: Todo }) {
   }
 
   const c: Contexto = { lugares, ahora, yo, favoritos: misFavoritos, abre }
-  const activos = cuantos(filtros)
   const buscando = pestana === '' && !elegido && hallado
-  const z = zona !== null ? lugares.zonas[zona] : null
+  const solo = PARTES.find((p) => p === dialogo)
 
   // ---- Lo que va en la hoja
   let cabecera, cuerpo, pantalla
@@ -284,14 +353,16 @@ function Noche({ todo }: { todo: Todo }) {
     cabecera = <CabeceraFicha l={elegido} c={c} alPecar={() => peca(elegido)} alCerrar={cierra} />
     cuerpo = (
       <Ficha
-        l={elegido} c={c} consultado={todo.consultado} vecinos={locales.filter((l) => l.zona === elegido.zona)} mio={aportes.some((a) => a.local_id === elegido.id)}
+        key={elegido.id} l={elegido} c={c} consultado={espana?.consultado} vecinos={locales.filter((l) => l.zona === elegido.zona)} mio={aportes.some((a) => a.local_id === elegido.id)}
         alPecar={() => peca(elegido)} alRuta={() => setDialogo(rutas.length ? 'a-la-ruta' : 'nueva-ruta')} alChivar={() => setDialogo('chivato')}
         alCompartir={() => pasalo(elegido.nombre, `Te espero en ${elegido.nombre}. Si no vienes, lo entenderé. Mentira.`, `/g/${elegido.id}`)}
       />
     )
-  } else if (lugar === 'g' && !entero) {
+  } else if ((lugar === 'g' || ruta) && faltan.length) {
+    // Una ruta a medias no se enseña: al reordenarla se perderían las paradas que faltan
     pantalla = 'llega'
-    cabecera = <Titulo t="Un segundo…" s="Ese garito viene de camino." />
+    cabecera = <Titulo t="Un segundo…" s={ruta && lugar !== 'g' ? 'La ruta viene de camino.' : 'Ese garito viene de camino.'} />
+    cuerpo = llegando
   } else if (buscando) {
     pantalla = `busca${q}`
     const n = hallado.locales.length
@@ -306,13 +377,13 @@ function Noche({ todo }: { todo: Todo }) {
           ))}
         </ul>
         <Lista key={q} locales={hallado.locales} c={c} vacio={hallado.sitios.length ? null : <Vacio {...VACIO.busca} />} />
-        {!entero && <p className="nota centro">Aún están llegando los garitos de fuera de Madrid…</p>}
+        {llegando}
       </>
     )
   } else if (pestana === 'barrios') {
     pantalla = `barrios${ciudad}`
     cabecera = <Titulo t="¿Por dónde caes?" s="Cada barrio tiene su pecado." />
-    cuerpo = <Barrios locales={visibles} lugares={lugares} ciudad={ciudad} alCiudad={setCiudad} alZona={vaZona} entero={entero} />
+    cuerpo = <Barrios locales={deAhora} lugares={lugares} ciudad={ciudad} alCiudad={setCiudad} alZona={vaZona} llegando={llegando} />
   } else if (ruta && paradas) {
     pantalla = `ruta${claveRuta}`
     const mia = fondo === 'rutas'
@@ -343,62 +414,103 @@ function Noche({ todo }: { todo: Todo }) {
   } else if (pestana === 'rutas') {
     pantalla = 'rutas'
     cabecera = <Titulo t="Rutas" s="Para liarla con método." />
-    cuerpo = <Rutas mias={rutas} casa={todo.rutas} busca={deIds} alAbrir={ir} alNueva={() => setDialogo('nueva-ruta')} />
+    cuerpo = <Rutas mias={rutas} casa={espana?.rutas ?? []} busca={deIds} alAbrir={ir} alNueva={() => setDialogo('nueva-ruta')} />
   } else if (pestana === 'pecados') {
     pantalla = 'pecados'
     cabecera = <Titulo t="Tus pecados" s={favoritos.length ? `${favoritos.length} y subiendo` : 'Hoja en blanco'} />
     cuerpo = (
       <>
         <Lista locales={deIds(favoritos)} c={c} vacio={favoritos.length ? null : <Vacio {...VACIO.pecados}><button className="boton acido" onClick={() => ir('/')}>A pecar</button></Vacio>} />
+        {llegando}
         <Ausentes ids={favoritos} cambios={cambios} alQuitar={(id) => u.cambia({ que: 'favorito', id, si: false })} />
       </>
     )
   } else if (pestana === 'yo') {
     pantalla = 'yo'
     cabecera = <Titulo t="Tú" s="Y tus circunstancias." />
-    cuerpo = <Yo u={u} nombre={(x) => porId.get(x)} abre={abre} avisa={avisa} total={todo.locales.length} consultado={todo.consultado} censo={todo.lugares.censo} cambios={cambios} />
+    cuerpo = <Yo u={u} nombre={(x) => porId.get(x)} abre={abre} avisa={avisa} espana={espana} cambios={cambios} />
   } else {
-    pantalla = `mapa${zona}`
+    pantalla = `mapa${filtros.zonas}`
     const n = lista.length
-    const abiertos = lista.filter((l) => estado(l.horario, ahora(l.lon))?.abierto).length
-    cabecera = z ? (
-      <div className="cabecera-ficha">
-        <div><h2 className="neon">{z.nombre}</h2><p>{z.esBarrio || lugares.ciudades[z.ciudad].nombre !== z.nombre ? fraseBarrio(z.nombre) : lugares.ciudades[z.ciudad].provincia}</p></div>
-        <button className="redondo" aria-label="Quitar el barrio" onClick={() => setZona(null)}><Icono n="cierra" /></button>
-      </div>
-    ) : <Titulo t={n ? `${n.toLocaleString('es-ES')} ${n === 1 ? 'garito' : 'garitos'} a la vista` : 'Nada a la vista'} s={
-      (abiertos ? `${abiertos} ${abiertos === 1 ? 'abierto' : 'abiertos'} ahora mismo` : 'Los que sueltan el precio, primero') + (activos ? ` · ${activos} ${activos === 1 ? 'capricho puesto' : 'caprichos puestos'}` : '')
-    } />
-    cuerpo = (
+    const num = (v: number, uno: string, varios: string) => `${v.toLocaleString('es-ES')} ${v === 1 ? uno : varios}`
+    const abiertas = lista.filter((l) => abiertos.has(l.id)).length
+    const caprichos = activos ? ` · ${num(activos, 'capricho puesto', 'caprichos puestos')}` : ''
+    if (filtros.zonas.length) {
+      const [z] = filtros.zonas.map((i) => lugares.zonas[i])
+      cabecera = (
+        <div className="cabecera-ficha">
+          <div>
+            <h2 className="neon">{nombreZonas(filtros.zonas, lugares)}</h2>
+            <p>{filtros.zonas.length > 1 ? 'La noche es larga y las piernas aguantan.' : z.esBarrio || lugares.ciudades[z.ciudad].nombre !== z.nombre ? fraseBarrio(z.nombre) : lugares.ciudades[z.ciudad].provincia}</p>
+          </div>
+          <button className="redondo" aria-label="Quitar la zona" onClick={sinZona}><Icono n="cierra" /></button>
+        </div>
+      )
+    } else if (filtros.abierto) {
+      cabecera = <Titulo t={n ? `${num(n, filtros.quiza ? 'garito' : 'abierto', filtros.quiza ? 'garitos' : 'abiertos')} por aquí` : 'Por aquí, todo cerrado'} s={
+        (filtros.quiza ? 'Abiertos o sin horario confirmado' : n ? 'Ahora mismo y con horario confirmado' : 'Que se sepa.') + (activos > 1 ? caprichos : '')
+      } />
+    } else if (lejos) {
+      cabecera = <Titulo t={`${num(espana?.total ?? 0, 'garito', 'garitos')} en España`} s="Acércate o elige ciudad" />
+    } else {
+      cabecera = <Titulo t={n ? `${num(n, 'garito', 'garitos')} a la vista` : 'Nada a la vista'} s={
+        (abiertas ? `${num(abiertas, 'abierto', 'abiertos')} ahora mismo` : 'Los que sueltan el precio, primero') + caprichos
+      } />
+    }
+    // Los que podrían estar abiertos y no salen porque nadie ha confirmado su horario
+    const donde = filtros.abierto ? (filtros.zonas.length ? valen.filter((l) => filtros.zonas.includes(l.zona)) : aqui) : []
+    const quizas = donde.filter((l) => dudosos.has(l.id)).length
+    const proximo = n ? null : donde.flatMap((l) => {
+      const e = estado(l.horario, ahora(l.lon))
+      return e && !e.abierto ? [{ l, e }] : []
+    }).sort((a, b) => a.e.faltan - b.e.faltan)[0]
+    cuerpo = lejos ? (
+      <ul className="sitios">
+        {Object.values(lugares.ciudades).filter(({ punto: [lon, lat] }) => enVista({ lon, lat } as Local)).sort((a, b) => b.n - a.n).slice(0, CIUDADES).map((x) => (
+          <li key={x.i}><button onClick={() => vaCiudad(x.i)}><Icono n="mapa" /><b>{x.nombre}</b><small>{num(x.n, 'garito', 'garitos')}</small></button></li>
+        ))}
+      </ul>
+    ) : (
       <>
         <div className="orden" role="group" aria-label="Orden">
-          {z && <span>{n} {n === 1 ? 'garito' : 'garitos'}</span>}
+          {filtros.zonas.length > 0 && <span>{num(n, 'garito', 'garitos')}</span>}
           {([['fama', 'Mejor pinta'], ['barato', 'Más baratos'], ['cerca', 'Más cerca']] as [Orden, string][]).map(([o, t]) => (
             <button key={o} aria-pressed={orden === o} onClick={() => (o === 'cerca' && !yo ? dondeEstoy() : setOrden(o))}>{t}</button>
           ))}
         </div>
-        <Lista key={`${zona}${orden}`} locales={lista} c={c} vacio={
-          <Vacio {...(activos ? VACIO.filtros : VACIO.vista)}>{activos > 0 && <button className="boton acido" onClick={() => setFiltros(SIN_FILTROS)}>Quitar caprichos</button>}</Vacio>
-        } />
+        {quizas > 0 && (
+          <p className="nota">
+            {filtros.quiza ? `De ${num(quizas, 'garito no sabemos su horario: llama antes.', 'garitos no sabemos el horario: llama antes.')}`
+              : `Hay ${num(quizas, 'garito más', 'garitos más')} sin horario confirmado.`}{' '}
+            <button className="enlace" onClick={() => setFiltros({ ...filtros, quiza: !filtros.quiza })}>{filtros.quiza ? 'Solo los seguros' : 'Enséñamelos también'}</button>
+          </p>
+        )}
+        <Lista key={`${filtros.zonas}${orden}`} locales={lista} c={c} vacio={!faltan.length && (
+          proximo ? (
+            <Vacio titulo="Ni un neón encendido" texto={`El primero en levantar la persiana será ${proximo.l.nombre}. ${fraseEstado(proximo.e, Math.floor(ahora(proximo.l.lon) / 1440)).corto}.`}>
+              <button className="boton acido" onClick={() => abre(proximo.l.id)}>Ver {proximo.l.nombre}</button>
+            </Vacio>
+          ) : <Vacio {...(activos ? VACIO.filtros : VACIO.vista)}>{activos > 0 && <button className="boton acido" onClick={() => setFiltros(SIN_FILTROS)}>Quitar caprichos</button>}</Vacio>
+        )} />
+        {llegando}
       </>
     )
   }
 
-  const alterna = <K extends 'tipos' | 'musica'>(k: K, v: string) =>
-    setFiltros((f) => ({ ...f, [k]: (f[k] as string[]).includes(v) ? (f[k] as string[]).filter((x) => x !== v) : [...f[k], v] }))
-
   return (
     <main className={`app ${conChips ? 'con-chips' : ''}`}>
-      <Suspense fallback={<div className="mapa" />}>
-        <Mapa
-          mando={ponMando} locales={enMapa} lugares={lugares} barrios={todo.barrios} elegido={elegido} zona={zona} ruta={paradas} yo={yo} ahora={ahora}
-          hueco={() => hueco.current()} alLocal={abre} alZona={vaZona} alCiudad={vaCiudad} alMover={setVista}
-        />
-      </Suspense>
+      <Red>
+        <Suspense fallback={<div className="mapa" />}>
+          <Mapa
+            mando={ponMando} locales={enMapa} abiertos={abiertos} recuento={recuento} lugares={lugares} barrios={todo.barrios} elegido={elegido}
+            zonas={filtros.zonas} ruta={paradas} yo={yo} hueco={() => hueco.current()} alLocal={abre} alZona={vaZona} alCiudad={vaCiudad} alMover={setVista}
+          />
+        </Suspense>
+      </Red>
 
       <div className="arriba">
         <div className="barra">
-          <button className="marca" aria-label="Radar de Copas: volver al mapa" onClick={() => { setZona(null); ir('/') }}><Logo /></button>
+          <button className="marca" aria-label="Radar de Copas: volver al mapa" onClick={() => { sinZona(); ir('/') }}><Logo /></button>
           <input
             type="search" value={busca} placeholder="Garito, barrio o ciudad" aria-label="Buscar garito, barrio o ciudad" enterKeyHint="search"
             onChange={(e) => { setBusca(e.target.value); if (pestana !== '' || elegido) ir('/'); if (e.target.value.trim().length > 1) setAltura('alta') }}
@@ -409,12 +521,13 @@ function Noche({ todo }: { todo: Todo }) {
         </div>
         {conChips && (
           <div className="chips">
-            <button className="ficha-opcion" aria-pressed={filtros.abierto} onClick={() => setFiltros({ ...filtros, abierto: !filtros.abierto })}>Abierto ahora</button>
+            {PARTES.map((p) => {
+              const { texto, puesto } = rotuloParte(p, filtros, lugares)
+              return <button key={p} className="ficha-opcion despliega" aria-haspopup="dialog" aria-pressed={puesto} onClick={() => setDialogo(p)}>{texto}</button>
+            })}
             <button className="ficha-opcion" aria-pressed={filtros.tarde} onClick={() => setFiltros({ ...filtros, tarde: !filtros.tarde })}>Hasta las 5</button>
             <button className="ficha-opcion" aria-pressed={filtros.conPrecio} onClick={() => setFiltros({ ...filtros, conPrecio: !filtros.conPrecio })}>Con precio</button>
             {hayNuevos && <button className="ficha-opcion" aria-pressed={filtros.nuevo} onClick={() => setFiltros({ ...filtros, nuevo: !filtros.nuevo })}>Nuevos</button>}
-            {TIPOS.map((t) => <button key={t} className="ficha-opcion" aria-pressed={filtros.tipos.includes(t)} onClick={() => alterna('tipos', t)}><Coctel tipo={t} nivel={0} />{TIPO[t].varios}</button>)}
-            {MUSICA_RAPIDA.map((m) => <button key={m} className="ficha-opcion" aria-pressed={filtros.musica.includes(m)} onClick={() => alterna('musica', m)}>{etiqueta(m)}</button>)}
           </div>
         )}
       </div>
@@ -423,7 +536,10 @@ function Noche({ todo }: { todo: Todo }) {
         altura={altura} alCambiar={setAltura} pantalla={pantalla} fija={ancho} cabecera={cabecera}
         flotante={pestana === '' && !elegido && !buscando && (
           <>
-            <button className="boton acido lia" onClick={sortea}><Icono n="dado" />¿Dónde la lío?</button>
+            <button className="boton lima" aria-pressed={filtros.abierto} onClick={alternaAbiertos}>
+              <i />Abiertos por aquí{!lejos && !faltan.length && ` · ${abiertosAqui.toLocaleString('es-ES')}`}
+            </button>
+            <button className="redondo dado" aria-label="¿Dónde la lío?" onClick={sortea}><Icono n="dado" /></button>
             <button className="redondo" aria-label="Ir a donde estoy" onClick={dondeEstoy}><Icono n="aqui" /></button>
           </>
         )}
@@ -446,7 +562,13 @@ function Noche({ todo }: { todo: Todo }) {
       {sorteo && <Ruleta {...sorteo} alAcabar={() => { setSorteo(null); abre(sorteo.sale.id) }} />}
       {!pase && <Portero alPasar={() => { try { localStorage.setItem(PASE, 'si') } catch { /* modo privado */ } setPase(true) }} />}
 
-      {dialogo === 'filtros' && <Filtros f={filtros} alCambiar={setFiltros} hay={visibles.length} hayNuevos={hayNuevos} alCerrar={() => setDialogo(null)} />}
+      {(solo || dialogo === 'filtros') && (
+        <Filtros
+          f={filtros} alCambiar={setFiltros} solo={solo} hay={lejos ? espana?.total : faltan.length ? undefined : lista.length} hayNuevos={hayNuevos}
+          lugares={lugares} centro={[(vista[0] + vista[2]) / 2, (vista[1] + vista[3]) / 2]} alCerrar={() => setDialogo(null)}
+          alVer={() => { setDialogo(null); ir('/'); setAltura('media'); if (filtros.zonas.length) encuadraZonas() }}
+        />
+      )}
       {dialogo === 'chivato' && elegido && (
         <Chivato
           l={elegido} mio={aportes.find((a) => a.local_id === elegido.id)} va={u.correo ? 'publico' : hayNube ? 'espera' : 'movil'} alCerrar={() => setDialogo(null)}
@@ -462,3 +584,7 @@ function Noche({ todo }: { todo: Todo }) {
 }
 
 const Titulo = ({ t, s }: { t: string; s: string }) => <div className="titulo"><h2>{t}</h2><p>{s}</p></div>
+
+const Llegando = ({ falla, reintenta }: { falla: boolean; reintenta: () => void }) => falla
+  ? <p className="nota centro" role="alert">Faltan garitos por llegar. ¿Tienes cobertura? <button className="enlace" onClick={reintenta}>Insistir</button></p>
+  : <p className="nota centro" role="status">Aún van llegando garitos…</p>

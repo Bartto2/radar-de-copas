@@ -68,8 +68,9 @@ const pruebas = {
     assert(await ficha.locator('.fuentes a').count() > 0, 'los precios llevan su fuente')
     // De una discoteca sin taquilla conocida se dice que es una búsqueda
     const mudo = await p.evaluate(async () => {
-      const { fichas } = await (await fetch('datos/fichas.json')).json()
-      return (await (await fetch('datos/madrid.json')).json()).find((l) => l[2] === 0 && !l[8] && !fichas[l[0]])[0]
+      const lee = async (n) => (await fetch(`datos/${n}.json`)).json()
+      const [{ fichas, locales }, detalle] = await Promise.all([lee('28'), lee('28-d')])
+      return locales.find((l, i) => l[2] === 0 && !detalle.locales[i][2] && !fichas[l[0]])[0]
     })
     await p.evaluate((id) => { location.hash = `/g/${id}` }, mudo)
     await p.getByText('En Google: no conocemos su taquilla').waitFor()
@@ -91,34 +92,128 @@ const pruebas = {
     await p.getByText('Ni el portero lo conoce').waitFor()
   },
 
-  async 'los filtros quitan lo que no toca'({ abre }) {
+  async 'filtra por entrada, copa, tipo, zona y música'({ abre }) {
     const p = await abre()
-    const hay = async () => Number((await p.getByRole('button', { name: /^Ver .* garitos/ }).innerText()).replace(/\D/g, ''))
-    await p.getByRole('button', { name: 'Filtros' }).click()
     const v = p.getByRole('dialog')
+    const chip = (nombre) => p.locator('.chips').getByRole('button', { name: nombre })
+    const hay = async () => Number((await v.getByRole('button', { name: /^Ver .* garito/ }).innerText()).replace(/\D/g, ''))
+    /** Espera a que el recuento baje, y devuelve en cuánto se queda. */
+    const baja = async (de) => {
+      await p.waitForFunction((n) => { const t = document.querySelector('dialog footer .acido').innerText.replace(/\D/g, ''); return t && +t < n }, de)
+      return hay()
+    }
+    await chip('Entrada').click()
     const todos = await hay()
-    await v.getByRole('button', { name: 'Discotecas' }).click()
-    await p.waitForTimeout(400)
-    const discotecas = await hay()
-    await v.getByRole('button', { name: 'Techno', exact: true }).click()
-    await p.waitForTimeout(400)
-    const techno = await hay()
-    assert(todos > discotecas && discotecas > techno && techno > 0, `${todos} > ${discotecas} > ${techno} > 0`)
-    await v.getByRole('slider').first().fill('12')
-    await v.getByText('12 €').waitFor()
+    await v.getByRole('slider').fill('15')
+    const baratos = await baja(todos)
+    assert(baratos > 2, `${baratos} con entrada de hasta 15 €`)
     await v.getByRole('button', { name: /^Ver/ }).click()
-    await p.getByRole('button', { name: 'Filtros: 3 puestos' }).click()
-    await p.getByRole('dialog').getByRole('button', { name: 'Quitar todo' }).click()
-    await p.waitForTimeout(400)
-    assert.equal(await hay(), todos)
-    await p.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
-    // Abierto ahora: un sábado de madrugada hay unos cuantos y todos lo están
-    await p.getByRole('button', { name: 'Abierto ahora' }).click()
-    await p.locator('.asa').click()
     await p.locator('.tarjeta').first().waitFor()
+    for (const t of await p.locator('.tarjeta .tique').allInnerTexts()) assert(t === 'Gratis' || parseFloat(t) <= 15, t)
+    assert.equal(await p.locator('.tarjeta .tique').count(), await p.locator('.tarjeta').count(), 'todos dicen su entrada')
+    await chip('Entrada hasta 15 €').click()
+    await v.getByRole('button', { name: 'Quitar' }).click()
+    assert.equal(await v.getByRole('slider').inputValue(), '45', 'en el tope, da igual')
+    await v.getByRole('button', { name: 'Cerrar' }).click()
+
+    await chip('Copa').click()
+    await v.getByRole('slider').fill('10')
+    const copas = await baja(todos)
+    assert(copas > 2 && copas < todos)
+    await v.getByRole('button', { name: 'Quitar' }).click()
+    await v.getByRole('button', { name: 'Cerrar' }).click()
+
+    await chip('Tipo').click()
+    await v.getByRole('button', { name: 'Discotecas' }).click()
+    const discotecas = await baja(todos)
+    await v.getByRole('button', { name: 'Cerrar' }).click()
+    await chip('Discotecas').waitFor()
+    await chip('Música').click()
+    await v.getByRole('button', { name: 'Techno', exact: true }).click()
+    const techno = await baja(discotecas)
+    assert(techno > 0)
+    await v.getByRole('button', { name: 'Cerrar' }).click()
+
+    await p.getByRole('button', { name: 'Filtros: 2 puestos' }).click()
+    await v.getByRole('button', { name: 'Quitar todo' }).click()
+    await v.getByRole('button', { name: 'Cerrar' }).click()
+    await chip('Zona').click()
+    await v.getByRole('button', { name: /^Malasaña/ }).click()
+    await v.getByRole('searchbox', { name: 'Buscar zona' }).fill('justicia') // por su nombre oficial
+    await v.getByRole('button', { name: /^Chueca/ }).click()
+    await v.getByRole('button', { name: /^Ver/ }).click()
+    await p.locator('.cabecera h2', { hasText: '2 zonas' }).waitFor()
+    const donde = await p.locator('.tarjeta .datos small:first-of-type').allInnerTexts()
+    assert(donde.length > 20 && donde.every((t) => /Malasaña|Chueca/.test(t)))
+    await p.getByRole('button', { name: 'Quitar la zona' }).click()
+    await p.getByText(/garitos a la vista$/).waitFor()
+  },
+
+  async 'el botón saca los abiertos de lo que se ve en el mapa'({ abre }) {
+    const p = await abre()
+    const boton = p.getByRole('button', { name: /^Abiertos por aquí/ })
+    await p.waitForFunction(() => /· \d/.test(document.querySelector('.lima').innerText))
+    const n = Number((await boton.innerText()).match(/· (\d+)/)[1])
+    assert(n > 20)
+    await boton.click()
+    await p.getByText(`${n} abiertos por aquí`).waitFor()
+    assert.equal(await p.locator('.hoja').getAttribute('data-altura'), 'media')
     const tarjetas = await p.locator('.tarjeta').count()
     assert(tarjetas > 4)
-    assert.equal(await p.locator('.tarjeta .abierto').count(), tarjetas)
+    assert.equal(await p.locator('.tarjeta .abierto').count(), tarjetas, 'todos abiertos')
+    // De los demás no se sabe el horario: se avisa y se pueden enseñar
+    const mas = Number((await p.getByText(/sin horario confirmado\.$/).or(p.locator('.nota', { hasText: 'sin horario confirmado' })).first().innerText()).match(/Hay ([\d.]+)/)[1].replace('.', ''))
+    await p.getByRole('button', { name: 'Enséñamelos también' }).click()
+    await p.getByText(`${(n + mas).toLocaleString('es-ES')} garitos por aquí`).waitFor()
+    await p.getByRole('button', { name: 'Solo los seguros' }).click()
+    // Si se mueve el mapa, la lista va detrás
+    await vaA(p, 'Malasaña')
+    await p.getByRole('button', { name: 'Quitar la zona' }).click()
+    await p.waitForFunction((n) => { const t = document.querySelector('.cabecera h2').innerText.match(/^(\d+) abiertos por aquí/); return t && +t[1] < n }, n)
+    await boton.click()
+    await p.getByText(/garitos a la vista$/).waitFor()
+  },
+
+  async 'si no hay nadie abierto dice quién abre el primero'({ abre }) {
+    const p = await abre('', { ahora: new Date('2027-01-05T05:40:00Z') }) // martes, 06:40: ya no queda nadie
+    await p.getByRole('button', { name: /^Abiertos por aquí/ }).click()
+    await p.getByText('Por aquí, todo cerrado').waitFor()
+    await p.getByText(/El primero en levantar la persiana será .+\. Abre /).waitFor()
+    await p.locator('.vacio button').click()
+    await p.locator('.ficha .estado', { hasText: /^Cerrado · abre/ }).waitFor()
+  },
+
+  async 'solo se baja la provincia que se mira'({ abre }) {
+    const pedidos = []
+    const p = await abre('', { antes: (c) => c.on('request', (r) => { const m = r.url().match(/datos\/(\d\d)\.json/); if (m) pedidos.push(m[1]) }) })
+    await p.waitForTimeout(1500)
+    assert.deepEqual([...new Set(pedidos)], ['28'])
+    await p.getByRole('button', { name: 'Barrios', exact: true }).click()
+    await p.getByRole('button', { name: 'Barcelona', exact: true }).click()
+    await p.locator('.barrio').first().click()
+    await p.locator('.tarjeta').first().waitFor()
+    assert(pedidos.includes('08') && new Set(pedidos).size < 6, pedidos.join())
+    // De lejos salen las ciudades con su recuento, sin bajar los locales de media España
+    await p.getByRole('button', { name: 'Quitar la zona' }).click()
+    await p.locator('.asa').click()
+    await p.locator('.asa').click()
+    await p.mouse.move(195, 300)
+    await p.waitForFunction(() => document.querySelector('.maplibregl-canvas'))
+    for (let i = 0; i < 6; i++) { await p.mouse.wheel(0, 900); await p.waitForTimeout(250) }
+    await p.getByText(/^22\.\d{3} garitos en España$/).waitFor()
+    assert(new Set(pedidos).size < 12, `ha bajado ${new Set(pedidos).size} provincias`)
+    await p.locator('.asa').click()
+    await p.locator('.sitios button', { hasText: 'Barcelona' }).click()
+    await p.getByText(/garitos a la vista$/).waitFor()
+  },
+
+  async 'sin WebGL no hay mapa, pero sí lista, barrios y buscador'({ abre }) {
+    const p = await abre('', { fallos: /WebGL/i, antes: (c) => c.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null }) })
+    await p.getByText('El mapa se ha quedado dormido').waitFor()
+    await p.locator('.asa').click()
+    await p.locator('.tarjeta').first().waitFor()
+    await vaA(p, 'Malasaña')
+    await p.locator('.tarjeta', { hasText: 'Malasaña' }).first().waitFor()
   },
 
   async 'sin horario confirmado, la ficha dice hasta cuándo como mucho'({ abre }) {
@@ -134,8 +229,9 @@ const pruebas = {
     await p.getByRole('button', { name: 'Borrar la búsqueda' }).click()
     // Los que aguantan: discotecas del censo aunque no se sepa su horario, pero ningún bar de copas
     await p.getByRole('button', { name: 'Hasta las 5' }).click()
-    await p.locator('.tarjeta').first().waitFor()
-    assert.equal(await p.locator('.tarjeta', { hasText: /hasta las 0[23]:/ }).count(), 0)
+    await p.getByText(/1 capricho puesto/).waitFor()
+    await p.waitForFunction(() => [...document.querySelectorAll('.tarjeta')].every((t) => !/hasta las 0[23]:\d\d como mucho/.test(t.innerText)))
+    assert(await p.locator('.tarjeta', { hasText: 'hasta las 06:00 como mucho' }).count() > 0)
   },
 
   async 'los barrios llevan a sus locales y se ordenan por precio'({ abre }) {
@@ -169,8 +265,14 @@ const pruebas = {
   async 'enseña lo nuevo y avisa de los que han cerrado'({ abre }) {
     const p = await abre('#/pecados', { antes: async (c) => {
       const pon = (id) => localStorage.setItem('radar-de-copas:v1', JSON.stringify({ usuario: null, datos: { favoritos: [id], rutas: [], aportes: [] }, cola: [] }))
-      const viejo = '0123456789ab', cambios = { fecha: '2027-01-01', nuevos: { ae19f4bda137: '2027-01-01' }, cerrados: { [viejo]: ['Bar Difunto', 'Malasaña, Madrid', '2026-12-31'] } }
-      await c.route('**/datos/cambios.json', (r) => r.fulfill({ json: cambios }))
+      const viejo = '280123456789', trashcan = '28ae19f4bda1'
+      const cambios = { fecha: '2027-01-01', nuevos: { [trashcan]: '2027-01-01' }, cerrados: { [viejo]: ['Bar Difunto', 'Malasaña, Madrid', '2026-12-31'] } }
+      await c.route(/datos\/cambios\.json/, (r) => r.fulfill({ json: cambios }))
+      await c.route(/datos\/28\.json/, async (r) => {
+        const d = await (await r.fetch()).json()
+        for (const l of d.locales) l[10] = +(l[0] === trashcan)
+        await r.fulfill({ json: d })
+      })
       await c.addInitScript(pon, viejo)
     } })
     await p.getByText('Bar Difunto').waitFor()
@@ -299,6 +401,19 @@ const pruebas = {
     assert.equal(await altura(), 'baja')
   },
 
+  async 'una vez abierta, funciona sin cobertura'({ abre }) {
+    const p = await abre('', { serviceWorkers: 'allow' })
+    await p.evaluate(() => navigator.serviceWorker.ready)
+    await p.waitForFunction(() => navigator.serviceWorker.controller)
+    await p.context().setOffline(true)
+    await p.reload()
+    await p.getByText(/garitos a la vista$/).waitFor()
+    await vaA(p, 'Malasaña')
+    await p.locator('.tarjeta').first().click()
+    await p.locator('.ficha .contacto').waitFor()
+    await p.locator('.maplibregl-canvas').waitFor()
+  },
+
   async 'la ruleta acaba en un local de los que se ven'({ abre }) {
     const p = await abre()
     await p.getByRole('button', { name: '¿Dónde la lío?' }).click()
@@ -321,9 +436,9 @@ const pruebas = {
   },
 
   async 'sin cobertura avisa y deja insistir'({ abre }) {
-    const p = await abre('', { espera: false, antes: (c) => c.route('**/datos/madrid.json', (r) => r.abort()) })
+    const p = await abre('', { espera: false, antes: (c) => c.route(/datos\/28\.json/, (r) => r.abort()) })
     await p.getByText('El portero no nos deja pasar').waitFor()
-    await p.context().unroute('**/datos/madrid.json')
+    await p.context().unroute(/datos\/28\.json/)
     await p.getByRole('button', { name: 'Insistir' }).click()
     await p.getByText(/a la vista$/).waitFor()
   },
@@ -333,7 +448,7 @@ const pruebas = {
     async ({ abre }) => {
       const p = await abre('', { pantalla: { width, height } })
       const penta = await idDe(p, 'El Penta')
-      const casa = await p.evaluate(async () => (await (await fetch('datos/rutas.json')).json())[0])
+      const casa = await p.evaluate(async () => (await (await fetch('datos/espana.json')).json()).rutas[0])
       for (const camino of ['/', '/barrios', '/rutas', `/r/${encodeURIComponent(casa.nombre)}/${casa.paradas.join('.')}`, '/pecados', '/yo', `/g/${penta}`]) {
         await p.evaluate((c) => { location.hash = c }, camino)
         await p.waitForTimeout(350)
@@ -457,7 +572,14 @@ async function busca(p, texto, nombre) {
   await p.locator('.cabecera h2', { hasText: nombre }).waitFor()
 }
 
-const idDe = (p, nombre) => p.evaluate(async (n) => (await (await fetch('datos/madrid.json')).json()).find((l) => l[1] === n)[0], nombre)
+const idDe = (p, nombre) => p.evaluate(async (n) => (await (await fetch('datos/28.json')).json()).locales.find((l) => l[1] === n)[0], nombre)
+
+/** A un barrio desde el buscador. */
+async function vaA(p, barrio) {
+  await p.getByRole('searchbox').first().fill(barrio)
+  await p.locator('.sitios button', { hasText: barrio }).first().click()
+  await p.locator('.cabecera h2', { hasText: barrio }).waitFor()
+}
 
 async function desliza(p, x, de, a) {
   const cdp = await p.context().newCDPSession(p)
@@ -499,9 +621,9 @@ let mal = 0
 async function corre(nombre, prueba) {
   const contextos = []
   const errores = []
-  const abre = async (camino = '', { pase = true, pantalla, permisos = ['clipboard-read', 'clipboard-write'], sitio, nube, antes, espera = true } = {}) => {
+  const abre = async (camino = '', { pase = true, pantalla, permisos = ['clipboard-read', 'clipboard-write'], sitio, nube, antes, espera = true, ahora = AHORA, fallos, serviceWorkers = 'block' } = {}) => {
     const { url } = nube ? conNube : local
-    const c = await navegador.newContext({ ...MOVIL, ...(pantalla && { viewport: pantalla }), locale: 'es-ES', timezoneId: 'Europe/Madrid', geolocation: sitio })
+    const c = await navegador.newContext({ ...MOVIL, ...(pantalla && { viewport: pantalla }), locale: 'es-ES', timezoneId: 'Europe/Madrid', geolocation: sitio, serviceWorkers })
     contextos.push(c)
     await c.grantPermissions(permisos, { origin: new URL(url).origin })
     await c.route((u) => u.hostname !== '127.0.0.1', (r) => (nube && r.request().url().startsWith(NUBE) ? nube.contesta(r) : r.abort()))
@@ -509,9 +631,10 @@ async function corre(nombre, prueba) {
     await antes?.(c)
     const p = await c.newPage()
     p.setDefaultTimeout(8000)
-    await p.clock.setFixedTime(AHORA)
-    p.on('pageerror', (e) => errores.push(e.message))
-    p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|openfreemap|ERR_FAILED/.test(m.text())) errores.push(m.text()) })
+    await p.clock.setFixedTime(ahora)
+    const apunta = (t) => { if (!/Failed to load resource|openfreemap|ERR_FAILED/.test(t) && !fallos?.test(t)) errores.push(t) }
+    p.on('pageerror', (e) => apunta(e.message))
+    p.on('console', (m) => { if (m.type() === 'error') apunta(m.text()) })
     await p.goto(url + camino)
     if (espera) await p.locator('.cabecera h2').waitFor()
     return p

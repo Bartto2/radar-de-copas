@@ -1,7 +1,8 @@
+import type { Detalle } from './datos'
 import type { Local } from './tipos'
 
 /** Ficha del sitio en Google Maps, con sus fotos, reseñas y horario. */
-export function enlaceMaps(l: Local, ciudad: string): string {
+export function enlaceMaps(l: Local & Detalle, ciudad: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.nombre, l.dir, ciudad].filter(Boolean).join(', '))}`
 }
 
@@ -17,7 +18,7 @@ export interface Entradas {
 }
 
 /** Dónde comprar la entrada. Los pubs y coctelerías sin entrada no llevan botón. */
-export function entradas(l: Local, ciudad: string): Entradas | null {
+export function entradas(l: Local & Detalle, ciudad: string): Entradas | null {
   const web = l.web ? direccionWeb(l.web) : null
   if (l.taquilla) return { url: l.taquilla, clase: 'taquilla' }
   if (web && TAQUILLAS.test(new URL(web).hostname)) return { url: web, clase: 'taquilla' }

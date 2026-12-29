@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fraseEstado } from './frases'
-import { DIAS, escribeHorario, estado, leeHorario, minutoSemana, nocheDe, tabla, tope, trasnocha } from './horario'
+import { DIAS, escribeHorario, estado, leeHorario, minutoSemana, nocheDe, podria, tabla, tope, trasnocha } from './horario'
 
 /** "Th 23:30" → minuto de la semana */
 const en = (t: string) => {
@@ -24,6 +24,17 @@ describe('lo que dice la norma en Madrid', () => {
     expect(tope('cerrado', 4)).toBeNull()
     expect(tope('baja', 4)).toBeNull()
     expect(tope(undefined, 4)).toBeNull()
+  })
+  it('sin horario, puede estar abierto de mediodía a su tope', () => {
+    const el = (dia: number, h: number, m = 0) => dia * 1440 + h * 60 + m
+    expect(podria({ censo: 'copas' }, el(3, 23))).toBe(true)
+    expect(podria({ censo: 'copas' }, el(4, 2, 59))).toBe(true) // la noche del jueves
+    expect(podria({ censo: 'copas' }, el(4, 3))).toBe(false)
+    expect(podria({ censo: 'copas' }, el(5, 3, 15))).toBe(true) // la del viernes, media hora más
+    expect(podria({}, el(2, 5))).toBe(true) // sin saber qué es, hasta las seis
+    expect(podria({}, el(2, 10))).toBe(false)
+    expect(podria({ censo: 'cerrado' }, el(5, 1))).toBe(false)
+    expect(podria({ horario: 'Mo 10:00-12:00' }, el(5, 1))).toBe(false) // de este sí se sabe
   })
   it('trasnocha quien cierra a partir de las cinco, y su horario manda sobre la norma', () => {
     expect(trasnocha({ horario: 'Fr,Sa 24:00-30:00' })).toBe(true)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { leePrecio } from '../componentes/Chivato'
 import { completa } from './datos'
 import { enlaceMaps, entradas } from './enlaces'
-import { cuantos, norma, parecido, pasa, SIN_FILTROS } from './filtros'
+import { cuantos, nombreZonas, norma, parecido, pasa, SIN_FILTROS } from './filtros'
 import { aplica, comoCambios, NADA } from './misdatos'
 import type { Cambio } from './misdatos'
 import { clavePlaca, leePlaca } from './placa'
@@ -13,7 +13,7 @@ import type { Aporte, Local, Resumen } from './tipos'
 import { CENTRO, vistaInicial } from './vista'
 
 const local = (x: Partial<Local> = {}): Local => ({
-  id: 'aaaaaaaaaaaa', nombre: 'La Prueba', tipo: 'discoteca', lon: -3.7, lat: 40.42, zona: 0, dir: 'Calle Falsa, 1', cp: '28004',
+  id: 'aaaaaaaaaaaa', nombre: 'La Prueba', tipo: 'discoteca', lon: -3.7, lat: 40.42, zona: 0,
   precios: {}, musica: [], ofrece: [], fuentes: [], ...x,
 })
 const guia = (min: number, max = min) => ({ rango: [min, max] as [number, number], origen: 'guia' as const })
@@ -69,7 +69,7 @@ describe('de dónde sale cada dato', () => {
     expect(l.musica).toEqual(['rock', 'techno'])
   })
   it('tu horario manda sobre el de OpenStreetMap, y el comprobado sobre el tuyo', () => {
-    const l = local({ horario: 'Mo-Su 20:00-02:00', origenHorario: 'osm', anoHorario: 2023 })
+    const l = local({ horario: 'Mo-Su 20:00-02:00', origenHorario: 'osm' })
     const mio = chivatazo({ horario: 'Fr 24:00-30:00' })
     expect(completa(l, undefined, undefined, chivatazo({}))).toMatchObject({ horario: 'Mo-Su 20:00-02:00', origenHorario: 'osm' })
     expect(completa(l, undefined, undefined, mio)).toMatchObject({ horario: 'Fr 24:00-30:00', origenHorario: 'yo' })
@@ -86,9 +86,8 @@ describe('de dónde sale cada dato', () => {
 })
 
 describe('filtros', () => {
-  const viernes = () => 4 * 1440 + 23.5 * 60
   const l = local({ precios: { entrada: guia(10, 20), copa: guia(8, 10) }, musica: ['techno', 'house'], ofrece: ['dj', 'terraza'], horario: 'Fr 23:00-06:00' })
-  const con = (f: Partial<typeof SIN_FILTROS>, x = l) => pasa(x, { ...SIN_FILTROS, ...f }, viernes)
+  const con = (f: Partial<typeof SIN_FILTROS>, x = l) => pasa(x, { ...SIN_FILTROS, ...f })
   it('pasa y no pasa', () => {
     expect(con({})).toBe(true)
     expect(con({ tipos: ['pub'] })).toBe(false)
@@ -99,12 +98,11 @@ describe('filtros', () => {
     expect(con({ copaMax: 8 })).toBe(false)
     expect(con({ entradaMax: 10 })).toBe(true)
     expect(con({ entradaMax: 5 })).toBe(false)
-    expect(con({ abierto: true })).toBe(true)
-    expect(con({ abierto: true, copaMax: 9, conPrecio: true })).toBe(true)
+    expect(con({ copaMax: 9, conPrecio: true })).toBe(true)
     expect(con({ copaMax: 20 }, local({ precios: { cerveza: guia(3) } }))).toBe(false) // una caña no es una copa
   })
   it('lo que no se sabe no pasa', () => {
-    for (const f of [{ copaMax: 20 }, { entradaMax: 40 }, { abierto: true }, { conPrecio: true }]) expect(con(f, local())).toBe(false)
+    for (const f of [{ copaMax: 20 }, { entradaMax: 40 }, { conPrecio: true }]) expect(con(f, local())).toBe(false)
   })
   it('los recién llegados', () => {
     expect(con({ nuevo: true }, local({ nuevo: true }))).toBe(true)
@@ -114,7 +112,17 @@ describe('filtros', () => {
     expect(con({ tarde: true }, local({ censo: 'discoteca' }))).toBe(true)
     expect(con({ tarde: true }, local({ censo: 'copas' }))).toBe(false)
   })
-  it('cuenta los puestos', () => expect(cuantos({ ...SIN_FILTROS, tipos: ['pub'], abierto: true, copaMax: 0 })).toBe(3))
+  it('cuenta los puestos', () => expect(cuantos({ ...SIN_FILTROS, tipos: ['pub'], zonas: [28001, 28002], abierto: true, copaMax: 0 })).toBe(4))
+  it('dice qué zonas hay puestas', () => {
+    const z = (i: number, nombre: string, ciudad: number) => ({ i, nombre, ciudad, esBarrio: true, punto: [0, 0] as [number, number], n: 1 })
+    const lugares = {
+      zonas: { 1: z(1, 'Centro', 1), 2: z(2, 'Puerto', 1), 3: z(3, 'Playa', 3) },
+      ciudades: { 1: { i: 1, nombre: 'Cádiz', provincia: 'Cádiz', punto: [0, 0] as [number, number], n: 2 } },
+    }
+    expect(nombreZonas([2], lugares)).toBe('Puerto')
+    expect(nombreZonas([2, 1], lugares)).toBe('Cádiz')
+    expect(nombreZonas([1, 3], lugares)).toBe('2 zonas')
+  })
   it('busca sin tildes y prefiere el principio', () => {
     expect(parecido('La Vía Láctea', norma('VIA'))).toBe(2)
     expect(parecido('Vía Láctea', norma('via l'))).toBe(3)
@@ -152,9 +160,9 @@ describe('rutas', () => {
 
 describe('entradas', () => {
   it('primero la taquilla, luego su web y, si no, a buscar', () => {
-    expect(entradas(local({ taquilla: 'https://xceed.me/x', web: 'otra.es' }), 'Madrid')).toEqual({ url: 'https://xceed.me/x', clase: 'taquilla' })
-    expect(entradas(local({ web: 'site.fourvenues.com/es/x' }), 'Madrid')).toEqual({ url: 'https://site.fourvenues.com/es/x', clase: 'taquilla' })
-    expect(entradas(local({ web: 'http://prueba.es' }), 'Madrid')).toEqual({ url: 'http://prueba.es', clase: 'web' })
+    expect(entradas({ ...local({ taquilla: 'https://xceed.me/x' }), web: 'otra.es' }, 'Madrid')).toEqual({ url: 'https://xceed.me/x', clase: 'taquilla' })
+    expect(entradas({ ...local(), web: 'site.fourvenues.com/es/x' }, 'Madrid')).toEqual({ url: 'https://site.fourvenues.com/es/x', clase: 'taquilla' })
+    expect(entradas({ ...local(), web: 'http://prueba.es' }, 'Madrid')).toEqual({ url: 'http://prueba.es', clase: 'web' })
     expect(entradas(local(), 'Madrid')).toMatchObject({ clase: 'busqueda', url: 'https://www.google.com/search?q=entradas%20La%20Prueba%20Madrid' })
   })
   it('un pub sin entrada no la vende', () => {
@@ -162,9 +170,9 @@ describe('entradas', () => {
     expect(entradas(local({ tipo: 'pub', precios: { entrada: guia(0) } }), 'Madrid')).toBeNull()
     expect(entradas(local({ tipo: 'pub', precios: { entrada: guia(5) } }), 'Madrid')).not.toBeNull()
   })
-  it('no se deja engañar por un dominio parecido', () => expect(entradas(local({ web: 'noesdice.fm' }), 'Madrid')!.clase).toBe('web'))
+  it('no se deja engañar por un dominio parecido', () => expect(entradas({ ...local(), web: 'noesdice.fm' }, 'Madrid')!.clase).toBe('web'))
   it('la ficha de Google Maps se busca por nombre y dirección', () =>
-    expect(decodeURIComponent(enlaceMaps(local(), 'Madrid'))).toContain('query=La Prueba, Calle Falsa, 1, Madrid'))
+    expect(decodeURIComponent(enlaceMaps({ ...local(), dir: 'Calle Falsa, 1' }, 'Madrid'))).toContain('query=La Prueba, Calle Falsa, 1, Madrid'))
 })
 
 describe('mis datos', () => {

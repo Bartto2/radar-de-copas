@@ -1,3 +1,4 @@
+import { useDetalle } from '../lib/carga'
 import { dominio, direccionWeb, enlaceMaps, entradas } from '../lib/enlaces'
 import { CONCEPTO, EN_CENSO, etiqueta, fraseEstado, NIVEL, TIPO } from '../lib/frases'
 import { DIAS_LARGOS, estado, nocheDe, tabla, tope } from '../lib/horario'
@@ -13,7 +14,8 @@ import { Tique } from './Piezas'
 interface Props {
   l: Local
   c: Contexto
-  consultado: string
+  /** Cuándo se consultaron los precios. */
+  consultado?: string
   /** Locales del mismo barrio, para dar una pista cuando no se sabe el precio. */
   vecinos: Local[]
   mio: boolean
@@ -56,7 +58,8 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
   const b = bebida(l)
   const { precios } = l
   const ciudad = c.lugares.ciudades[c.lugares.zonas[l.zona].ciudad]
-  const venta = entradas(l, ciudad.nombre)
+  const d = useDetalle(l.id)
+  const venta = entradas({ ...l, ...d }, ciudad.nombre)
   const menores = CONCEPTOS.filter((k) => k !== 'entrada' && k !== b?.concepto && precios[k])
   const tieneGuia = Object.values(precios).some((p) => p.origen === 'guia')
   return (
@@ -101,7 +104,7 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
             </span>
           </a>
         )}
-        <a className="boton" href={enlaceMaps(l, ciudad.nombre)} target="_blank" rel="noreferrer">
+        <a className="boton" href={enlaceMaps({ ...l, ...d }, ciudad.nombre)} target="_blank" rel="noreferrer">
           <Icono n="pin" /><span>Ver en Google Maps<small>Fotos, reseñas y cómo llegar</small></span>
         </a>
         <div className="trio">
@@ -123,7 +126,7 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
               {tabla(l.horario).map((h, i) => <tr key={i} className={i === noche ? 'hoy' : ''}><th scope="row">{etiqueta(DIAS_LARGOS[i])}</th><td>{h || 'Cerrado'}</td></tr>)}
             </tbody>
           </table>
-          {l.origenHorario === 'osm' && <p className="nota">Lo dice OpenStreetMap{l.anoHorario && `, revisado en ${l.anoHorario}`}. Si vas con el tiempo justo, llama antes.</p>}
+          {l.origenHorario === 'osm' && <p className="nota">Lo dice OpenStreetMap{d?.anoHorario && `, revisado en ${d.anoHorario}`}. Si vas con el tiempo justo, llama antes.</p>}
           {l.origenHorario === 'gente' && <p className="nota">Lo cuenta la gente que ha ido.</p>}
           {l.origenHorario === 'yo' && <p className="nota">Lo dices tú.</p>}
         </>
@@ -142,11 +145,11 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
 
       <h3>Dónde y cómo</h3>
       <ul className="contacto">
-        <li><Icono n="pin" />{[l.dir, l.cp, ciudad.nombre].filter(Boolean).join(', ')}</li>
-        {l.tel && <li><Icono n="telefono" /><a href={`tel:${l.tel}`}>{telefono(l.tel)}</a></li>}
-        {l.web && <li><Icono n="web" /><a href={direccionWeb(l.web)} target="_blank" rel="noreferrer">{dominio(direccionWeb(l.web))}</a></li>}
-        {l.ig && <li><Icono n="instagram" /><a href={`https://www.instagram.com/${l.ig}`} target="_blank" rel="noreferrer">@{l.ig}</a></li>}
-        {l.fb && <li><Icono n="facebook" /><a href={direccionWeb(l.fb)} target="_blank" rel="noreferrer">Facebook</a></li>}
+        <li><Icono n="pin" />{[d?.dir, d?.cp, ciudad.nombre].filter(Boolean).join(', ')}</li>
+        {d?.tel && <li><Icono n="telefono" /><a href={`tel:${d.tel}`}>{telefono(d.tel)}</a></li>}
+        {d?.web && <li><Icono n="web" /><a href={direccionWeb(d.web)} target="_blank" rel="noreferrer">{dominio(direccionWeb(d.web))}</a></li>}
+        {d?.ig && <li><Icono n="instagram" /><a href={`https://www.instagram.com/${d.ig}`} target="_blank" rel="noreferrer">@{d.ig}</a></li>}
+        {d?.fb && <li><Icono n="facebook" /><a href={direccionWeb(d.fb)} target="_blank" rel="noreferrer">Facebook</a></li>}
       </ul>
 
       <div className="chivar">
@@ -156,7 +159,7 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
 
       {l.fuentes.length > 0 && (
         <p className="fuentes">
-          {tieneGuia ? 'Precios orientativos' : 'Datos'} consultados el {new Date(consultado).toLocaleDateString('es-ES')} en{' '}
+          {tieneGuia ? 'Precios orientativos' : 'Datos'} consultados {consultado && `el ${new Date(consultado).toLocaleDateString('es-ES')} `}en{' '}
           {l.fuentes.map((f, i) => <span key={f}>{i > 0 && ', '}<a href={f} target="_blank" rel="noreferrer">{dominio(f)}</a></span>)}. Cambian según la noche y la fiesta.
         </p>
       )}

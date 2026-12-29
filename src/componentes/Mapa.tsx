@@ -7,7 +7,6 @@ import type { Ref } from 'react'
 import { C, COLOR_NIVEL } from '../lib/colores'
 import type { Lugares } from '../lib/datos'
 import { estilo } from '../lib/estilo'
-import { estado } from '../lib/horario'
 import { clavePlaca, leePlaca, pintaParada, pintaPlaca } from '../lib/placa'
 import { bebida, corto, nivel } from '../lib/precio'
 import type { Local, Punto } from '../lib/tipos'
@@ -17,6 +16,8 @@ import type { Hueco, Vista } from '../lib/vista'
 setWorkerUrl(new URL(workerUrl, document.baseURI).href)
 
 export interface MandoMapa {
+  /** Vuelve a contar qué trozo de mapa se ve. */
+  mira(): void
   ve(l: Local): void
   /** `aire` es el margen a los lados, para que quepan los nombres. */
   encuadra(puntos: Punto[], zoomMax?: number, aire?: number): void
@@ -25,13 +26,15 @@ export interface MandoMapa {
 interface Props {
   mando: Ref<MandoMapa>
   locales: Local[]
+  abiertos: Set<string>
+  /** Cuántos locales se anuncian en cada zona. */
+  recuento: Map<number, number>
   lugares: Lugares
-  barrios: GeoJSON.FeatureCollection
+  barrios: GeoJSON.Feature[]
   elegido: Local | null
-  zona: number | null
+  zonas: number[]
   ruta: Local[] | null
   yo: Punto | null
-  ahora: (lon: number) => number
   hueco: () => Hueco
   alLocal: (id: string) => void
   alZona: (i: number) => void
@@ -45,7 +48,7 @@ const punto = (coordinates: Punto, properties: GeoJSON.GeoJsonProperties): GeoJS
   type: 'Feature', geometry: { type: 'Point', coordinates }, properties,
 })
 const coleccion = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features })
-const recuento = (n: number) => ({ n, cuantos: n === 1 ? '1 garito' : `${n.toLocaleString('es-ES')} garitos` })
+const garitos = (n: number) => ({ n, cuantos: n === 1 ? '1 garito' : `${n.toLocaleString('es-ES')} garitos` })
 const elegida = (si: unknown, no: unknown) => ['case', ['boolean', ['feature-state', 'elegida'], false], si, no] as ExpressionSpecification
 const porZoom = (...pasos: unknown[]) => ['interpolate', ['linear'], ['zoom'], ...pasos] as ExpressionSpecification
 
@@ -130,9 +133,8 @@ const CAPAS: LayerSpecification[] = [
   },
 ]
 
-function rasgo(l: Local, i: number, ahora: number): GeoJSON.Feature {
+function rasgo(l: Local, i: number, abierto: boolean): GeoJSON.Feature {
   const n = nivel(l)
-  const abierto = estado(l.horario, ahora)?.abierto ?? false
   const entrada = l.precios.entrada ? corto(l.precios.entrada.rango) : ''
   const copa = bebida(l)
   const precio = Boolean(entrada || copa)
@@ -150,6 +152,16 @@ export default function Mapa(p: Props) {
   const [listo, setListo] = useState(false)
   const props = useRef(p)
   props.current = p
+
+  const mira = () => {
+    const m = mapa.current
+    if (!m) return
+    const { arriba, abajo, izquierda } = props.current.hueco()
+    const { clientWidth: w, clientHeight: h } = caja.current!
+    const so = m.unproject([izquierda, Math.max(h - abajo, arriba + 40)])
+    const ne = m.unproject([w, arriba])
+    props.current.alMover([so.lng, so.lat, ne.lng, ne.lat, m.getZoom()])
+  }
 
   useEffect(() => {
     const m = new MapaGL({
@@ -184,16 +196,8 @@ export default function Mapa(p: Props) {
       setListo(true)
     })
 
-    const avisa = () => {
-      const { arriba, abajo, izquierda } = props.current.hueco()
-      const { clientWidth: w, clientHeight: h } = caja.current!
-      const so = m.unproject([izquierda, Math.max(h - abajo, arriba + 40)])
-      const ne = m.unproject([w, arriba])
-      props.current.alMover([so.lng, so.lat, ne.lng, ne.lat, m.getZoom()])
-    }
-    m.on('moveend', avisa)
-    m.on('resize', avisa)
-    m.once('style.load', avisa)
+    m.on('moveend', mira)
+    m.on('resize', mira)
 
     const tocables = ['elegido', 'placa', 'apagado', 'parada']
     m.on('click', ({ point }) => {
@@ -231,30 +235,25 @@ export default function Mapa(p: Props) {
   const pon = (id: string, rasgos: GeoJSON.Feature[]) => mapa.current?.getSource<GeoJSONSource>(id)?.setData(coleccion(rasgos))
 
   useEffect(() => {
-    if (listo) mapa.current?.getSource<GeoJSONSource>('barrios')?.setData(p.barrios)
+    if (listo) pon('barrios', p.barrios)
   }, [listo, p.barrios])
 
   useEffect(() => {
     if (!listo) return
-    const zonas = new Map<number, number>()
-    for (const l of p.locales) zonas.set(l.zona, (zonas.get(l.zona) ?? 0) + 1)
-    const ciudades = new Map<number, { n: number; mayor: number; en: Punto }>()
-    for (const [i, n] of zonas) {
-      const z = p.lugares.zonas[i]
-      const c = ciudades.get(z.ciudad) ?? { n: 0, mayor: 0, en: z.punto }
-      c.n += n
-      if (n > c.mayor) Object.assign(c, { mayor: n, en: z.punto })
-      ciudades.set(z.ciudad, c)
-    }
-    pon('zonas', [...zonas].map(([i, n]) => punto(p.lugares.zonas[i].punto, { i, nombre: p.lugares.zonas[i].nombre, ...recuento(n) })))
-    pon('ciudades', [...ciudades].map(([i, c]) => punto(c.en, { i, nombre: p.lugares.ciudades[i].nombre, ...recuento(c.n) })))
-    pon('locales', p.locales.map((l, i) => rasgo(l, i, p.ahora(l.lon))))
-  }, [listo, p.locales, p.lugares, p.ahora])
+    const { zonas, ciudades } = p.lugares
+    const deCiudad = new Map<number, number>()
+    for (const [i, n] of p.recuento) deCiudad.set(zonas[i].ciudad, (deCiudad.get(zonas[i].ciudad) ?? 0) + n)
+    pon('zonas', [...p.recuento].map(([i, n]) => punto(zonas[i].punto, { i, nombre: zonas[i].nombre, ...garitos(n) })))
+    pon('ciudades', [...deCiudad].map(([i, n]) => punto(ciudades[i].punto, { i, nombre: ciudades[i].nombre, ...garitos(n) })))
+  }, [listo, p.recuento, p.lugares])
 
   useEffect(() => {
-    if (!listo) return
-    pon('elegido', p.elegido ? [rasgo(p.elegido, 0, p.ahora(p.elegido.lon))] : [])
-  }, [listo, p.elegido, p.ahora])
+    if (listo) pon('locales', p.locales.map((l, i) => rasgo(l, i, p.abiertos.has(l.id))))
+  }, [listo, p.locales, p.abiertos])
+
+  useEffect(() => {
+    if (listo) pon('elegido', p.elegido ? [rasgo(p.elegido, 0, p.abiertos.has(p.elegido.id))] : [])
+  }, [listo, p.elegido, p.abiertos])
 
   // Un barrido de radar al elegir un local
   const elegido = p.elegido?.id
@@ -273,11 +272,10 @@ export default function Mapa(p: Props) {
   }, [listo, elegido])
 
   useEffect(() => {
-    if (!listo || p.zona === null) return
-    const m = mapa.current!
-    m.setFeatureState({ source: 'barrios', id: p.zona }, { elegida: true })
-    return () => { mapa.current?.removeFeatureState({ source: 'barrios', id: p.zona! }) }
-  }, [listo, p.zona])
+    if (!listo) return
+    for (const id of p.zonas) mapa.current!.setFeatureState({ source: 'barrios', id }, { elegida: true })
+    return () => { for (const id of p.zonas) mapa.current?.removeFeatureState({ source: 'barrios', id }) }
+  }, [listo, p.zonas])
 
   useEffect(() => {
     if (!listo) return
@@ -292,6 +290,7 @@ export default function Mapa(p: Props) {
   }, [listo, p.yo])
 
   useImperativeHandle(p.mando, () => ({
+    mira,
     ve(l) {
       const { arriba, abajo, izquierda } = props.current.hueco()
       mapa.current?.easeTo({ center: [l.lon, l.lat], zoom: Math.max(mapa.current.getZoom(), 15.3), offset: [izquierda / 2, (arriba - abajo) / 2], duration: 700 })

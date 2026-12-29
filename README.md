@@ -2,8 +2,10 @@
 
 Las discotecas, pubs, coctelerías, salas de conciertos y karaokes de España en un mapa de neón, pensado para el móvil. Cada local lleva su cóctel con el precio de la **entrada** y el de la **copa**; cuanto más lleno y más rojo, más duele.
 
-- **Mapa por barrios**: 21.000 locales; todo Madrid, con sus barrios por el nombre de la noche (Malasaña, Chueca, Huertas…).
-- **Filtros** por tipo, música, precio de la copa y de la entrada, abierto ahora y lo que ofrece el local.
+- **Mapa por barrios**: 22.000 locales; todo Madrid, con sus barrios por el nombre de la noche (Malasaña, Chueca, Huertas…).
+- **Filtros** por precio de la entrada y de la copa, tipo, zona (varias a la vez), música y lo que ofrece el local.
+- **Abiertos por aquí**: un botón saca los que están abiertos ahora en el trozo de mapa que estás mirando.
+- **Sin cobertura** también abre: guarda en el móvil la app, Madrid y las provincias que visites.
 - **Ficha** con precios, horario, música, enlace para **comprar entradas** y botón a su ficha de **Google Maps**.
 - **Rutas**: las montas, se ordenan para andar menos, dicen lo que cuestan y se comparten con un enlace.
 - **Pecados** (favoritos) y **chivatazos**: cualquiera cuenta lo que le han cobrado.
@@ -54,6 +56,8 @@ Un usuario solo ve y cambia lo suyo; un admin puede además ver y retirar los ch
 Si no se sabe el horario de un local de Madrid, la ficha dice a qué hora tiene que cerrar como tarde, según lo que es en el censo y la [Orden de 21 de abril de 2022](https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF).
 
 Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licencia ODbL. Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, el vaso sale vacío: no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
+
+`public/datos/` va partido por provincias para que el móvil solo baje lo que mira: `28.json` (lo del mapa y la lista), `28-d.json` (lo que solo sale en la ficha) y `28-b.json` (polígonos de los barrios) son Madrid, con el código del INE; `espana.json` es el índice y `cambios.json`, lo nuevo y lo que ya no está. El identificador de cada local empieza por su provincia.
 
 **Añadir o corregir un local con precio**: se edita `datos/fichas.json`. `busca` es una expresión regular sobre el nombre en minúsculas y sin tildes, y `cp`, el principio del código postal. Los locales que faltan en el mapa se añaden en `datos/extras.json`, y las rutas de la casa, en `datos/rutas.json`.
 

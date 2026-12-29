@@ -70,6 +70,10 @@ h3 { font: 700 15px/1.3 'Chakra Petch', sans-serif; color: var(--cian); margin: 
   font-size: 14.5px; font-weight: 600; white-space: nowrap; color: var(--texto);
 }
 .ficha-opcion .coctel { width: 15px; height: 20px; }
+.ficha-opcion small { color: var(--apagado); font-weight: 400; }
+.ficha-opcion[aria-pressed=true] small { color: inherit; }
+.despliega::after { content: ''; width: 7px; height: 7px; margin: -4px 1px 0 3px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; }
+.chips .ficha-opcion { padding: 0 11px; }
 .ficha-opcion[aria-pressed=true] { --relleno: var(--magenta); --borde: var(--magenta); color: #17051a; }
 .ficha-opcion[aria-pressed=true] .coctel :is(.vaso, .extra) { stroke: currentColor; stroke-dasharray: none; }
 .opciones { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -109,6 +113,8 @@ h3 { font: 700 15px/1.3 'Chakra Petch', sans-serif; color: var(--cian); margin: 
 .app { position: fixed; inset: 0; --tope: calc(66px + var(--techo)); }
 .app.con-chips { --tope: calc(118px + var(--techo)); }
 .app > .mapa { position: absolute; inset: 0; z-index: 0; background: var(--fondo); font: inherit; }
+.roto { display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; color: var(--apagado); }
+.roto .boton { width: auto; }
 .app .maplibregl-ctrl-top-right { top: calc(var(--tope) - 6px); right: 2px; }
 .app .maplibregl-ctrl-attrib.maplibregl-compact { background: rgb(21 13 36 / .85); color: var(--apagado); font: 11px/1.5 'Chakra Petch', sans-serif; max-width: 270px; }
 .app .maplibregl-ctrl-attrib a { color: var(--apagado); }
@@ -150,10 +156,15 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .cabecera-ficha .redondo:last-child { margin-right: -10px; }
 .pecar[aria-pressed=true] { color: var(--magenta); filter: drop-shadow(0 0 7px var(--magenta)); }
 .cuerpo { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 28px; scrollbar-color: var(--linea) transparent; }
-.flotante { position: absolute; left: 12px; right: 12px; top: -62px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; transition: opacity .2s; }
+.flotante { position: absolute; left: 12px; right: 12px; top: -62px; display: flex; gap: 8px; align-items: center; pointer-events: none; transition: opacity .2s; }
 .flotante > * { pointer-events: auto; }
-.flotante .lia { width: auto; }
+.flotante .lima { flex: 0 1 auto; width: auto; padding-inline: 14px; margin-right: auto; }
+.lima { --relleno: #10240f; --borde: var(--lima); color: var(--lima); }
+.lima i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--lima); box-shadow: 0 0 8px var(--lima); }
+.lima[aria-pressed=true] { --relleno: var(--lima); color: #0b1f0a; }
+.lima[aria-pressed=true] i { background: currentColor; box-shadow: none; }
 .flotante .redondo { width: 50px; height: 50px; background: var(--panel); border: 1px solid var(--cian); color: var(--cian); border-radius: 50%; }
+.flotante .dado { border-color: var(--acido); color: var(--acido); }
 .hoja[data-altura=alta] .flotante { opacity: 0; visibility: hidden; }
 
 .pestanas {
@@ -300,7 +311,8 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .marco > header { display: flex; align-items: center; gap: 8px; padding: 16px 8px 10px 20px; }
 .marco h2 { flex: 1; font: 400 25px/1.15 var(--neon); color: #ffe6f1; text-shadow: 0 0 12px rgb(255 46 136 / .7); overflow-wrap: anywhere; }
 .interior { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 20px; }
-.interior > h3:first-child { margin-top: 6px; }
+.interior > h3:first-child, .interior > .tope:first-child { margin-top: 6px; }
+.interior .campo + .opciones { margin-top: 12px; }
 .marco > footer { display: flex; gap: 10px; padding: 12px 20px calc(14px + var(--suelo)); border-top: 1px solid var(--linea); background: #100919; }
 .marco > footer .hueco { flex: none; width: auto; }
 @keyframes sube { from { transform: translateY(60px); opacity: 0; } }

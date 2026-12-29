@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { fraseBarrio } from '../lib/frases'
 import { bebida, euros, medio, nivel } from '../lib/precio'
 import type { Nivel } from '../lib/precio'
@@ -18,13 +19,14 @@ interface Resumen {
 /** Las ciudades con más noche salen a mano; las demás, en el desplegable. */
 const A_MANO = 10
 
-export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, entero }: {
+export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, llegando }: {
   locales: Local[]
   lugares: Lugares
   ciudad: number
   alCiudad: (i: number) => void
   alZona: (i: number) => void
-  entero: boolean
+  /** Aviso mientras no están los locales de esa provincia. */
+  llegando: ReactNode
 }) {
   const [busca, setBusca] = useState('')
   const zonas = useMemo(() => {
@@ -41,17 +43,14 @@ export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, entero }: 
     return [...r].sort((a, b) => b[1].n - a[1].n)
   }, [locales])
 
-  const ciudades = useMemo(() => {
-    const n = new Map<number, number>()
-    for (const [i, z] of zonas) n.set(lugares.zonas[i].ciudad, (n.get(lugares.zonas[i].ciudad) ?? 0) + z.n)
-    return [...n].sort((a, b) => b[1] - a[1]).map(([i]) => lugares.ciudades[i])
-  }, [zonas, lugares])
+  const ciudades = useMemo(() => Object.values(lugares.ciudades).sort((a, b) => b.n - a.n), [lugares])
+  const alfabeto = useMemo(() => ciudades.slice(A_MANO).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')), [ciudades])
 
   const esta = lugares.ciudades[ciudad]
+  if (!esta) return llegando // se entró por un enlace a otra provincia y aún no ha llegado el índice
   const pasa = (i: number) => !busca || norma(lugares.zonas[i].nombre + ' ' + (lugares.zonas[i].oficial ?? '')).includes(norma(busca))
   const dentro = zonas.filter(([i]) => lugares.zonas[i].ciudad === ciudad && pasa(i))
   const fuera = zonas.filter(([i]) => lugares.zonas[i].ciudad !== ciudad && lugares.ciudades[lugares.zonas[i].ciudad].provincia === esta.provincia && pasa(i))
-  const alfabeto = useMemo(() => ciudades.slice(A_MANO).toSorted((a, b) => a.nombre.localeCompare(b.nombre, 'es')), [ciudades])
 
   return (
     <div className="barrios">
@@ -65,7 +64,6 @@ export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, entero }: 
             {alfabeto.map((c) => <option key={c.i} value={c.i}>{c.nombre}{c.nombre !== c.provincia && ` (${c.provincia})`}</option>)}
           </select>
         )}
-        {!entero && <span className="nota">Llegando más ciudades…</span>}
       </div>
       <input className="campo" type="search" placeholder={`Busca un barrio de ${esta.nombre}`} aria-label="Buscar barrio" value={busca} onChange={(e) => setBusca(e.target.value)} />
       <ul className="rejilla">{dentro.map(([i, z]) => <Barrio key={i} i={i} z={z} lugares={lugares} alZona={alZona} />)}</ul>
@@ -79,7 +77,7 @@ export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, entero }: 
           </ul>
         </>
       )}
-      {!dentro.length && !fuera.length && <p className="nota">Ese barrio no nos suena. ¿Seguro que no te lo inventaste anoche?</p>}
+      {llegando || (!dentro.length && !fuera.length && <p className="nota">Ese barrio no nos suena. ¿Seguro que no te lo inventaste anoche?</p>)}
     </div>
   )
 }

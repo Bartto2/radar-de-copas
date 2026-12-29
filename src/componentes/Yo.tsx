@@ -3,21 +3,19 @@ import { CONCEPTO, rango, RANGOS } from '../lib/frases'
 import { euros } from '../lib/precio'
 import { ACCESOS, bajaAportes, borraAporte, borraCuenta, cambiaAlias, entraCon, entraConCorreo, hayNube } from '../lib/nube'
 import type { Acceso, AporteAjeno } from '../lib/nube'
-import type { Cambios } from '../lib/datos'
+import type { Cambios, Espana } from '../lib/datos'
 import { CONCEPTOS } from '../lib/tipos'
 import type { Aporte, Local } from '../lib/tipos'
 import type { Usuario } from '../lib/usuario'
 import { Icono } from './Iconos'
 
-export function Yo({ u, nombre, abre, avisa, total, consultado, censo, cambios }: {
+export function Yo({ u, nombre, abre, avisa, espana, cambios }: {
   u: Usuario
   nombre: (id: string) => Local | undefined
   abre: (id: string) => void
   avisa: (t: string) => void
-  total: number
-  censo?: string
+  espana: Espana | null
   cambios: Cambios
-  consultado: string
 }) {
   const { aportes, favoritos, rutas } = u.datos
   const n = aportes.length
@@ -54,19 +52,19 @@ export function Yo({ u, nombre, abre, avisa, total, consultado, censo, cambios }
 
       <h3>De dónde sale todo esto</h3>
       <div className="letra">
-        <p>
+        {cambios.fecha && <p>
           <b>Al día el {new Date(cambios.fecha).toLocaleDateString('es-ES')}.</b>
           {(nuevos > 0 || cerrados > 0) && ` En el último mes y medio: ${nuevos.toLocaleString('es-ES')} ${nuevos === 1 ? 'garito nuevo' : 'garitos nuevos'} en el mapa y ${cerrados.toLocaleString('es-ES')} que ya no ${cerrados === 1 ? 'está' : 'están'}.`}
-        </p>
+        </p>}
         <p>
-          <b>{total.toLocaleString('es-ES')} locales</b> de <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> (CDLA Permissive 2.0)
+          <b>{espana?.total.toLocaleString('es-ES')} locales</b> de <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> (CDLA Permissive 2.0)
           y <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL), que también pone calles, barrios y parte
           de los horarios, y el <a href="https://datos.madrid.es/dataset/200085-0-censo-locales" target="_blank" rel="noreferrer">censo de locales
-          del Ayuntamiento de Madrid</a> (CC BY 4.0{censo && `, del ${new Date(censo).toLocaleDateString('es-ES')}`}). El mapa es de{' '}
+          del Ayuntamiento de Madrid</a> (CC BY 4.0{espana?.censo && `, del ${new Date(espana.censo).toLocaleDateString('es-ES')}`}). El mapa es de{' '}
           <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>.
         </p>
         <p>
-          Los precios son <b>orientativos</b>: salen de guías y webs públicas consultadas el {new Date(consultado).toLocaleDateString('es-ES')}, con enlace en cada ficha,
+          Los precios son <b>orientativos</b>: salen de guías y webs públicas{espana && ` consultadas el ${new Date(espana.consultado).toLocaleDateString('es-ES')}`}, con enlace en cada ficha,
           y de lo que cuenta la gente. Si no hay precio es que nadie lo ha dicho; aquí no se inventa ninguno.
         </p>
         <p><b>+18.</b> Bebe con cabeza y vuelve en metro, taxi o a hombros. Si conduces, el refresco también tiene precio en la carta.</p>
