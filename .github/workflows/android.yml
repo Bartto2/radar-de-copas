@@ -51,7 +51,7 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd" # si no, avdmanager lo guarda en un sitio y emulator lo busca en otro
           mkdir -p "$ANDROID_AVD_HOME"
           IMAGEN='system-images;android-35;google_apis;x86_64'
-          (yes || true) | sdkmanager --install emulator "$IMAGEN" > /dev/null
+          for i in 1 2 3; do (yes || true) | sdkmanager --install emulator "$IMAGEN" > /dev/null && break; sleep 10; done # a veces se corta la descarga
           echo no | avdmanager create avd -n movil -k "$IMAGEN" -d pixel_6
           emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulador.txt 2>&1 &
           timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done' || { tail -30 emulador.txt; exit 1; }
