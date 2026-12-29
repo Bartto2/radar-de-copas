@@ -1,5 +1,5 @@
 {
-  "_nota": "Locales de copas que Overture clasifica en otra categoría (café, bar, restaurante...). Se añaden buscando por nombre y código postal.",
+  "_nota": "Locales de copas que Overture clasifica en otra categoría (café, bar, restaurante...). Se añaden buscando por nombre y código postal. En de_osm, los que solo están en OpenStreetMap y nadie ha retocado hace poco, pero se sabe que siguen.",
   "extras": [
     {"busca": "^cafe berlin$", "cp": "28013", "tipo": "directo"},
     {"busca": "^istar$", "cp": "28001", "tipo": "discoteca"},
@@ -39,5 +39,9 @@
     {"busca": "^sidecar$", "cp": "08002", "tipo": "directo"},
     {"busca": "^luz de gas$", "cp": "08006", "tipo": "discoteca"},
     {"busca": "^florida 135$", "cp": "22520", "tipo": "discoteca"}
+  ],
+  "de_osm": [
+    {"osm": "node/2779006949", "nombre": "Sala El Sol", "tipo": "directo"},
+    {"osm": "node/6365165986", "nombre": "Akuarela", "tipo": "discoteca"}
   ]
 }

@@ -65,9 +65,13 @@ const CAPAS: LayerSpecification[] = [
   { id: 'barrio-borde', type: 'line', source: 'barrios', minzoom: 9, paint: { 'line-color': elegida(C.magenta, '#6d47ad'), 'line-width': elegida(2.5, 1), 'line-opacity': elegida(1, 0.55) } },
   // Nombres de barrio pintados en el suelo cuando ya se ven los locales
   {
-    id: 'suelo', type: 'symbol', source: 'zonas', minzoom: 13, maxzoom: 16.5,
-    layout: { 'text-field': ['get', 'nombre'], 'text-font': ['Neon'], 'text-size': porZoom(13, 17, 16, 36), 'text-max-width': 8, 'text-allow-overlap': true, 'text-ignore-placement': true },
-    paint: { 'text-color': C.magenta, 'text-opacity': 0.5 },
+    id: 'suelo', type: 'symbol', source: 'zonas', minzoom: 13, maxzoom: 15.8,
+    layout: {
+      'text-field': ['get', 'nombre'], 'text-font': ['Neon'], 'text-size': porZoom(13, 17, 16, 32), 'text-max-width': 8,
+      // Se aparta de las placas si puede, pero sale siempre
+      'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'], 'text-radial-offset': 0.8, 'text-allow-overlap': true,
+    },
+    paint: { 'text-color': C.magenta, 'text-opacity': porZoom(13, 0.8, 15.5, 0.5) },
   },
   {
     id: 'ruta', type: 'line', source: 'ruta', layout: { 'line-join': 'round', 'line-cap': 'round' },
@@ -150,11 +154,18 @@ export default function Mapa(p: Props) {
   useEffect(() => {
     const m = new MapaGL({
       container: caja.current!, style: estilo, center: CENTRO, zoom: ZOOM, minZoom: 4, maxZoom: 18.5,
+      zoomLevelsToOverscale: 0, // sin esto, de cerca solo salen los nombres de calle que cabían a zoom 15
       maxBounds: [[-24, 24], [11, 47]], dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false, fadeDuration: 150,
     })
     mapa.current = m
     m.touchZoomRotate.disableRotation()
     m.addControl(new AttributionControl({ compact: true, customAttribution: '© OpenStreetMap, Overture Maps' }), 'top-right')
+    // Los créditos se recogen solos en la «i» para no tapar el mapa
+    const recoge = setTimeout(() => {
+      const creditos = caja.current?.querySelector('.maplibregl-ctrl-attrib')
+      creditos?.classList.remove('maplibregl-compact-show')
+      creditos?.removeAttribute('open')
+    }, 6000)
 
     const escala = Math.min(3, Math.max(2, Math.ceil(devicePixelRatio)))
     const letra = document.fonts.load('700 12px "Chakra Petch"', '0€')
@@ -211,6 +222,7 @@ export default function Mapa(p: Props) {
       m.on('mouseleave', capa, () => { m.getCanvas().style.cursor = '' })
     }
     return () => {
+      clearTimeout(recoge)
       mapa.current = null
       m.remove()
     }

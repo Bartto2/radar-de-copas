@@ -51,8 +51,9 @@ export function Yo({ u, nombre, abre, avisa, total, consultado }: {
       <h3>De dónde sale todo esto</h3>
       <div className="letra">
         <p>
-          <b>{total.toLocaleString('es-ES')} locales</b> de <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> (CDLA Permissive 2.0),
-          barrios y calles de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL) y mapa de{' '}
+          <b>{total.toLocaleString('es-ES')} locales</b> de <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps</a> (CDLA Permissive 2.0)
+          y <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> (ODbL), que también pone calles, barrios y parte
+          de los horarios. El mapa es de{' '}
           <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>.
         </p>
         <p>

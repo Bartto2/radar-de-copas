@@ -8,6 +8,7 @@ Uso: python3 scripts/generar_locales.py <sitios.parquet> <barrios.parquet> [osm.
 Necesita: pip install pyarrow numpy shapely
 """
 import collections
+import difflib
 import hashlib
 import json
 import math
@@ -29,6 +30,8 @@ DE_CATEGORIA = {
     "cocktail_bar": "cocteleria", "lounge": "cocteleria", "piano_bar": "cocteleria", "beach_bar": "cocteleria",
     "music_venue": "directo", "comedy_club": "directo", "jazz_and_blues_venue": "directo", "karaoke_venue": "karaoke",
 }
+# En OSM hay fichas que nadie toca desde hace años: ni horarios de antes de la pandemia ni locales nuevos sin repasar
+HORARIO_DESDE, NUEVOS_DESDE = 2021, 2022
 MINIMO = {"music_venue": 0.7, "bar": 0.6, "pub": 0.6, "lounge": 0.7}
 PROVINCIAS = ("Álava,Albacete,Alicante,Almería,Ávila,Badajoz,Illes Balears,Barcelona,Burgos,Cáceres,Cádiz,Castellón,"
               "Ciudad Real,Córdoba,A Coruña,Cuenca,Girona,Granada,Guadalajara,Gipuzkoa,Huelva,Huesca,Jaén,León,Lleida,"
@@ -59,7 +62,7 @@ FUERA = re.compile(
     r"ajuntament|asociacion|associacio|parroquia|iglesia|hotel|hostal|motel|apartament\w*|inmobiliaria|propert\w*|barber\w*|"
     r"peluqueria|estanco|farmacia|gimnasio|gym|fitness|tienda|shop|store|taller|autoescuela|festival|fest|verbena|fiestas?|"
     r"eventos?|events?|catering|sonido|sound|produccion\w*|producciones|producions|records|discos|strip\w*|swing(er|ers)?|"
-    r"liberal\w*|whisk\w*ria|erotic\w*|sexy?|chicas|escorts?|table dance|puticlub|sauna|contactos|erasmus|casino|bingo|"
+    r"liberal\w*|whisk\w*ria|eroti[ck]\w*|naked bar|encuentros vip|multiusos|liberty private|sexy?|chicas|escorts?|table dance|puticlub|sauna|contactos|erasmus|casino|bingo|"
     r"apuestas|juego|polideportivo|urbanizacion|parking|heladeria|churreria|pasteleria|panaderia|pizzeria|kebab|burger|"
     r"hamburgueseria|pescaderia|carniceria|supermercado|infantil|kids|play\w*|ludoteca|juzgado|animacion\w*|agencia|agency|"
     r"travel|viajes|bodas|wedding\w*|fotogra\w*|marketing|consulting|abogad\w*|clinica|dental|colegio|residencia|camping|"
@@ -96,19 +99,33 @@ OFRECE_CATEGORIA = {"gay_bar": "lgtbi", "hookah_bar": "cachimba", "karaoke_venue
                     "jazz_and_blues_venue": "conciertos"}
 HORA = r"\d{1,2}:\d{2}-\d{1,2}:\d{2}"
 DIA = r"(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?"
-HORARIO = re.compile(rf"^(?:24/7|(?:(?:{DIA})(?:,(?:{DIA}))* )?(?:{HORA}(?:,{HORA})*|off)(?:; ?(?:(?:{DIA})(?:,(?:{DIA}))* )(?:{HORA}(?:,{HORA})*|off))*)$")
+HORARIO = re.compile(rf"^(?:(?:(?:{DIA})(?:,(?:{DIA}))* )?(?:{HORA}(?:,{HORA})*|off)(?:; ?(?:(?:{DIA})(?:,(?:{DIA}))* )(?:{HORA}(?:,{HORA})*|off))*)$")
 
 
 def horario_simple(h):
     """Deja el horario de OSM en la forma sencilla que entiende la app, o None si es más complicado."""
     if not h:
         return None
-    partes = [p.strip() for p in re.sub(r'\s*"[^"]*"', "", h).split(";")]
-    partes = [re.sub(r"\s*,\s*", ",", p) for p in partes if p and not re.match(r"^(PH|SH)\b", p)]
-    partes = [re.sub(r",(PH|SH)\b|\b(PH|SH),", "", p) for p in partes]
-    r = re.sub(r"(?<![\d:])(\d):", r"0\1:", "; ".join(partes))
-    r = re.sub(r"((?:Mo|Tu|We|Th|Fr|Sa|Su)):? +(?=\d)", r"\1 ", r)
-    return r if HORARIO.match(r) else None
+    dia = r"(?:Mo|Tu|We|Th|Fr|Sa|Su)"
+    h = re.sub(r'\s*"[^"]*"', "", h).replace("closed", "off")
+    h = re.sub(r"(?<=\d:\d\d)\+", "", re.sub(rf"({dia})(?=\d)", r"\1 ", h))  # "Mo12:00" y "22:00-06:00+"
+    h = re.sub(rf"(?<=\d:\d\d)\s*,\s*(?={dia})|(?<=off)\s*,\s*(?={dia})", "; ", h)  # "Fr 20:00-02:00, Sa 20:00-03:00"
+    h = re.sub(r"\b(PH|SH)\s*,\s*|\s*,\s*(PH|SH)\b", "", h)
+    partes = [re.sub(r"\s*,\s*", ",", p.strip()) for p in h.split(";")]
+    r = "; ".join(p for p in partes if p and not re.match(r"(PH|SH)\b", p))
+    r = re.sub(r"(?<![\d:])(\d):", r"0\1:", r)
+    r = re.sub(rf"({dia}):? +(?=\d)", r"\1 ", r)
+    r = re.sub(r"\b((?:1[6-9]|2\d):\d\d)-12:00", r"\1-24:00", r)  # las 12 de la noche, no del mediodía
+    return r if HORARIO.match(r) and re.search(r"\d", r) else None
+
+
+def de_noche(horario, desde=16):
+    """Si algún día abre a esa hora o más tarde y cierra a la 1:30 o después."""
+    for a, am, c, cm in re.findall(r"(\d\d):(\d\d)-(\d\d):(\d\d)", horario or ""):
+        abre, cierra = int(a) + int(am) / 60, int(c) + int(cm) / 60
+        if abre >= desde and (cierra if cierra > abre else cierra + 24) >= 25.5:
+            return True
+    return False
 
 
 def titulo(n):
@@ -197,17 +214,28 @@ def de_overture(ruta, extras):
                "fb": limpia_url(fb), "horario": None, "musica": mus, "ofrece": of, "conf": x["confidence"]}
 
 
-def de_osm(ruta):
+def edicion(e):
+    """Año en que alguien tocó o comprobó el local en OSM por última vez."""
+    fechas = (e.get("timestamp"), e["tags"].get("check_date"), e["tags"].get("check_date:opening_hours"))
+    return max((int(f[:4]) for f in fechas if f and re.match(r"20[012]\d", f)), default=0)
+
+
+def de_osm(ruta, extras):
     for e in json.load(open(ruta))["elements"]:
         t, c = e.get("tags", {}), e.get("center", e)
-        if not t.get("name") or FUERA.search(norma(t["name"])) or any(k.startswith("disused") for k in t):
+        if not t.get("name") or FUERA.search(norma(t["name"])) or any(re.match("disused|abandoned|was:", k) for k in t):
             continue
-        n, am = norma(t["name"]), t.get("amenity")
-        tipo = {"nightclub": "discoteca", "pub": "pub", "karaoke_box": "karaoke", "music_venue": "directo"}.get(am)
-        if am == "bar" and (SI_BAR.search(n) or t.get("cocktails") == "yes" or t.get("bar") == "cocktail"):
-            tipo = "cocteleria"  # un bar corriente solo sirve para completar datos, no para añadirlo
-        if tipo == "pub" and FUERA_COPAS.search(n):
+        if re.fullmatch(r"(off|closed)\b.*", t.get("opening_hours", "")):  # cerrado para siempre
+            continue
+        n, am, horario = norma(t["name"]), t.get("amenity"), horario_simple(t.get("opening_hours"))
+        tipo = {"nightclub": "discoteca", "karaoke_box": "karaoke", "music_venue": "directo"}.get(am)
+        # En España se usa "pub" para cualquier bar: solo se añade si lo dice su nombre o abre de noche.
+        # Los demás sirven para completar datos.
+        if not tipo and not FUERA_COPAS.search(n) and (SI_BAR.search(n) or de_noche(horario)):
+            tipo = "cocteleria" if re.search(r"coctel|cocktail", n) or t.get("bar") == "cocktail" else "karaoke" if "karaoke" in n else "pub"
+        if not re.sub(r"\W", "", VACIAS.sub(" ", n)):  # "Pub", "The Club": no se sabe cuál es
             tipo = None
+        extra = extras.get(f"{e['type']}/{e['id']}")
         mus, of = etiquetas(t["name"], "")
         for clave, val in (("live_music", "conciertos"), ("karaoke", "karaoke"), ("outdoor_seating", "terraza"),
                            ("billiards", "billar"), ("darts", "dardos"), ("cocktails", "cócteles"), ("food", "comida")):
@@ -218,13 +246,13 @@ def de_osm(ruta):
         if t.get("wheelchair") == "yes":
             of.append("accesible")
         ig = t.get("contact:instagram") or ""
-        yield {"id": hashlib.sha1(f"osm/{e['type']}/{e['id']}".encode()).hexdigest()[:12], "nombre": t["name"], "tipo": tipo, "lon": round(c["lon"], 5),
-               "lat": round(c["lat"], 5), "cp": t.get("addr:postcode", ""), "pueblo": norma(t.get("addr:city", "")),
+        yield {"id": hashlib.sha1(f"osm/{e['type']}/{e['id']}".encode()).hexdigest()[:12], "nombre": t["name"], "tipo": extra or tipo, "lon": round(c["lon"], 5),
+               "lat": round(c["lat"], 5), "cp": t.get("addr:postcode", ""), "extra": bool(extra), "pueblo": norma(t.get("addr:city", "")),
                "dir": ", ".join(v for v in (t.get("addr:street"), t.get("addr:housenumber")) if v),
                "web": limpia_url(t.get("website") or t.get("contact:website")),
                "tel": t.get("phone") or t.get("contact:phone"),
                "ig": usuario_ig([ig]) if "/" in ig else (ig.lstrip("@") or None), "fb": None,
-               "horario": horario_simple(t.get("opening_hours")), "musica": mus, "ofrece": list(dict.fromkeys(of)),
+               "horario": horario, "edicion": edicion(e), "musica": mus, "ofrece": list(dict.fromkeys(of)),
                "conf": 0.8}
 
 
@@ -238,13 +266,17 @@ class Rejilla:
         self.c[int(x["lon"] * 400), int(x["lat"] * 400)].append(x)
 
     def cerca(self, x, m):
-        a, b = int(x["lon"] * 400), int(x["lat"] * 400)
-        return [y for i in (-1, 0, 1) for j in (-1, 0, 1) for y in self.c.get((a + i, b + j), ()) if metros(x, y) <= m]
+        a, b, r = int(x["lon"] * 400), int(x["lat"] * 400), range(-math.ceil(m / 200), math.ceil(m / 200) + 1)
+        return [y for i in r for j in r for y in self.c.get((a + i, b + j), ()) if metros(x, y) <= m]
 
 
 def iguales(x, y):
-    a, b = nucleo(x["nombre"], x["muni"]), nucleo(y["nombre"], y["muni"])
-    return a == b or (min(len(a), len(b)) >= 5 and (a in b or b in a))
+    a, b, lejos = nucleo(x["nombre"], x["muni"]), nucleo(y["nombre"], y["muni"]), metros(x, y)
+    if a == b:
+        return lejos < (600 if len(a) > 3 else 150)  # cada fuente lo pone donde puede
+    if min(len(a), len(b)) < 5:
+        return False
+    return lejos < 150 and (a in b or b in a) or lejos < 40 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.83  # una errata
 
 
 # Overture no trae el polígono de Alicante ciudad, y en estos casos se usa el nombre oficial
@@ -307,10 +339,11 @@ def principal():
     lee = lambda n: json.load(open(os.path.join(RAIZ, "datos", n)))
     mapa = Mapa(sys.argv[2])
     todos, rej = [], Rejilla()
-    ov = sorted(de_overture(sys.argv[1], lee("extras.json")["extras"]), key=lambda x: -x["conf"])
+    extras = lee("extras.json")
+    ov = sorted(de_overture(sys.argv[1], extras["extras"]), key=lambda x: -x["conf"])
     mapa.situa(ov)
     for x in ov:
-        ya = next((y for y in rej.cerca(x, 150) if iguales(x, y)), None)
+        ya = min((y for y in rej.cerca(x, 600) if iguales(x, y)), key=lambda y: metros(x, y), default=None)
         if ya:
             for k in ("web", "tel", "ig", "fb", "dir", "cp"):
                 ya[k] = ya[k] or x[k]
@@ -322,18 +355,22 @@ def principal():
 
     if len(sys.argv) > 3:
         nuevos = casados = 0
-        osm = list(de_osm(sys.argv[3]))
+        osm = list(de_osm(sys.argv[3], {x["osm"]: x["tipo"] for x in extras["de_osm"]}))
         mapa.situa(osm)
         for o in osm:
-            ya = next((y for y in rej.cerca(o, 120) if iguales(o, y)), None)
+            if o["edicion"] < HORARIO_DESDE:
+                o["horario"] = None
+            ya = min((y for y in rej.cerca(o, 600) if iguales(o, y)), key=lambda y: metros(o, y), default=None)
             if ya:
                 casados += 1
-                for k in ("web", "tel", "ig", "horario", "dir", "cp"):
+                if o["horario"] and not ya["horario"]:
+                    ya["horario"], ya["edicion"] = o["horario"], o["edicion"]
+                for k in ("web", "tel", "ig", "dir", "cp"):
                     ya[k] = ya[k] or o[k]
                 ya["ofrece"] = list(dict.fromkeys(ya["ofrece"] + o["ofrece"]))
                 if o["tipo"] == "discoteca":
                     ya["tipo"] = "discoteca"
-            elif o["tipo"]:
+            elif o["muni"] and o["tipo"] and (o["edicion"] >= NUEVOS_DESDE or o["extra"]):
                 nuevos += 1
                 rej.pon(o)
                 todos.append(o)
@@ -410,7 +447,7 @@ def principal():
     filas = {True: [], False: []}
     for x in todos:
         f = [x["id"], x["nombre"], TIPOS.index(x["tipo"]), x["lon"], x["lat"], x["zona"], x["dir"], x["cp"], x["web"], x["tel"],
-             x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"], x["musica"], x["ofrece"]]
+             x["ig"], None if x["web"] or x["ig"] else x["fb"], x["horario"], x["musica"], x["ofrece"], x["horario"] and x["edicion"]]
         f = [0 if v in (None, "", []) and i > 5 else v for i, v in enumerate(f)]
         while f[-1] == 0 and len(f) > 6:
             f.pop()
@@ -436,4 +473,5 @@ def principal():
     print(collections.Counter(x["tipo"] for x in todos).most_common())
 
 
-principal()
+if __name__ == "__main__":
+    principal()

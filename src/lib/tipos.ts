@@ -82,6 +82,8 @@ export interface Local {
   incluye?: number
   horario?: string
   origenHorario?: Origen
+  /** Año de la última edición en OpenStreetMap, si el horario sale de ahí. */
+  anoHorario?: number
   musica: string[]
   ofrece: string[]
   aviso?: string

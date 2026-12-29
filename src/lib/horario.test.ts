@@ -28,8 +28,13 @@ describe('horario', () => {
     expect(estado('Su 22:00-04:00', en('Mo 03:00'))).toMatchObject({ abierto: true, cierra: '04:00' })
     expect(estado('Sa-Mo 22:00-23:00', en('Su 22:30'))).toMatchObject({ abierto: true })
   })
-  it('siempre abierto, días sueltos y reglas que pisan a otras', () => {
-    expect(estado('24/7', en('We 12:00'))).toMatchObject({ abierto: true })
+  it('junta la noche partida a las 00:00', () => {
+    const h = 'Fr,Sa 20:00-24:00; Sa,Su 00:00-03:00,20:00-24:00; Mo 00:00-02:00'
+    expect(estado(h, en('Fr 23:00'))).toMatchObject({ abierto: true, cierra: '03:00', quedan: 240 })
+    expect(estado(h, en('Mo 01:00'))).toMatchObject({ abierto: true, cierra: '02:00' })
+    expect(tabla(h)).toEqual(['', '', '', '', '20:00 – 03:00', '20:00 – 03:00', '20:00 – 02:00'])
+  })
+  it('días sueltos y reglas que pisan a otras', () => {
     expect(estado('Mo-Su 18:00-02:00; Mo off', en('Mo 20:00'))).toMatchObject({ abierto: false, dia: 1 })
     expect(estado('18:00-02:00', en('Tu 01:00'))).toMatchObject({ abierto: true })
     expect(estado('Fr 12:00-16:00,20:00-02:00', en('Fr 17:00'))).toMatchObject({ abierto: false, abre: '20:00' })

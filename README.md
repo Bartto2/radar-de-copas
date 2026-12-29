@@ -41,11 +41,12 @@ Un usuario solo ve y cambia lo suyo; un admin puede además ver y retirar los ch
 | Qué | De dónde sale | Licencia |
 |---|---|---|
 | Locales | [Overture Maps](https://overturemaps.org) | CDLA Permissive 2.0 |
-| Barrios | Overture Maps, a partir de [OpenStreetMap](https://www.openstreetmap.org/copyright) | ODbL |
+| Horarios y locales que faltaban | [OpenStreetMap](https://www.openstreetmap.org/copyright), con el año de la última edición de cada horario | ODbL |
+| Barrios | Overture Maps, a partir de OpenStreetMap | ODbL |
 | Calles del mapa | [OpenFreeMap](https://openfreemap.org) | ODbL |
 | Precios, horarios y taquillas | `datos/fichas.json`, a mano, con la web de la que sale cada uno | |
 
-Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, el vaso sale vacío: no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
+Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licencia ODbL. Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, el vaso sale vacío: no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
 
 **Añadir o corregir un local con precio**: se edita `datos/fichas.json`. `busca` es una expresión regular sobre el nombre en minúsculas y sin tildes, y `cp`, el principio del código postal. Los locales que faltan en el mapa se añaden en `datos/extras.json`, y las rutas de la casa, en `datos/rutas.json`.
 
@@ -55,7 +56,7 @@ Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sa
 pip install pyarrow numpy shapely
 python3 scripts/descargar_overture.py sitios.parquet
 python3 scripts/descargar_barrios.py barrios.parquet
-python3 scripts/descargar_osm.py osm.json                               # opcional: horarios y locales que faltan
+python3 scripts/descargar_osm.py osm.json                               # si no contesta, con --copia
 python3 scripts/generar_locales.py sitios.parquet barrios.parquet osm.json
 ```
 

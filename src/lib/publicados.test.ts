@@ -24,7 +24,7 @@ it('cada local tiene lo suyo y cae en España', () => {
   expect(malos((l) => l[3] > -18.5 && l[3] < 4.6 && l[4] > 27.4 && l[4] < 44)).toEqual([])
   expect(malos((l) => !l[7] || /^\d{5}$/.test(l[7]))).toEqual([])
   expect(malos((l) => !l[8] || URL.canParse(/^https?:/.test(l[8]) ? l[8] : `https://${l[8]}`))).toEqual([])
-  expect(malos((l) => !l[12] || l[12] === '24/7' || leeHorario(l[12]).length > 0)).toEqual([])
+  expect(malos((l) => (l[12] ? leeHorario(l[12]).length > 0 && l[15] >= 2021 : !l[15]))).toEqual([]) // y de qué año es
   expect(malos((l) => [...(l[13] || [])].every((m) => MUSICAS.includes(m)) && [...(l[14] || [])].every((o) => OFERTAS.includes(o)))).toEqual([])
 })
 it('las zonas apuntan a ciudades y provincias que existen y todas tienen nombre', () => {

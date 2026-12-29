@@ -4,7 +4,7 @@ import type { Aporte, Ciudad, Ficha, Local, Precio, Resumen, Zona } from './tipo
 type Fila = [
   id: string, nombre: string, tipo: number, lon: number, lat: number, zona: number, dir?: string | 0, cp?: string | 0,
   web?: string | 0, tel?: string | 0, ig?: string | 0, fb?: string | 0, horario?: string | 0, musica?: string[] | 0,
-  ofrece?: string[] | 0,
+  ofrece?: string[] | 0, anoHorario?: number,
 ]
 
 const baja = async <T>(nombre: string): Promise<T> => {
@@ -45,7 +45,8 @@ export async function bajaLocales(parte: 'madrid' | 'resto'): Promise<Local[]> {
   return (await baja<Fila[]>(parte)).map((f) => ({
     id: f[0], nombre: f[1], tipo: TIPOS[f[2]], lon: f[3], lat: f[4], zona: f[5], dir: f[6] || '', cp: f[7] || '',
     web: f[8] || undefined, tel: f[9] || undefined, ig: f[10] || undefined, fb: f[11] || undefined,
-    horario: f[12] || undefined, origenHorario: f[12] ? 'osm' : undefined, musica: f[13] || [], ofrece: f[14] || [],
+    horario: f[12] || undefined, origenHorario: f[12] ? 'osm' : undefined, anoHorario: f[15] || undefined,
+    musica: f[13] || [], ofrece: f[14] || [],
     precios: {}, fuentes: [],
   }))
 }
@@ -70,8 +71,8 @@ export function completa(l: Local, ficha?: Ficha, gente?: Resumen, mio?: Aporte)
   const [horario, origenHorario] =
     ficha?.horario ? [ficha.horario, 'guia' as const]
     : gente?.horario ? [gente.horario, 'gente' as const]
-    : l.horario ? [l.horario, 'osm' as const]
-    : mio?.horario ? [mio.horario, 'yo' as const] : []
+    : mio?.horario ? [mio.horario, 'yo' as const]
+    : l.horario ? [l.horario, 'osm' as const] : []
   return {
     ...l, precios, horario, origenHorario,
     incluye: ficha?.incluye, aviso: ficha?.aviso, taquilla: ficha?.taquilla, fuentes: ficha?.fuentes ?? [],

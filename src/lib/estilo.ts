@@ -5,6 +5,12 @@ import neon from '@fontsource/tilt-neon/files/tilt-neon-latin-400-normal.woff2?u
 const absoluta = (u: string) => new URL(u, document.baseURI).href
 const zoom = (...pasos: number[]) => ['interpolate', ['exponential', 1.5], ['zoom'], ...pasos] as ExpressionSpecification
 const clase = (...clases: string[]) => ['match', ['get', 'class'], clases, true, false] as ExpressionSpecification
+const n = ['var', 'n'] as ExpressionSpecification
+const abrevia = (largo: string, abreviado: string) => [['==', ['slice', n, 0, largo.length], largo], ['concat', abreviado, ['slice', n, largo.length]]]
+// "Calle del Pez" -> "C/ del Pez": más corto, caben más
+const nombreCalle = ['let', 'n', ['coalesce', ['get', 'name:es'], ['get', 'name'], ''],
+  ['case', ...abrevia('Calle ', 'C/ '), ...abrevia('Carrer ', 'C/ '), ...abrevia('Avenida ', 'Av. '), ...abrevia('Avinguda ', 'Av. '), n],
+] as unknown as ExpressionSpecification
 
 /** Las calles de noche, en neón, sobre las teselas de OpenFreeMap (esquema de OpenMapTiles). */
 export const estilo: StyleSpecification = {
@@ -21,7 +27,7 @@ export const estilo: StyleSpecification = {
     { id: 'rio', type: 'line', source: 'base', 'source-layer': 'waterway', paint: { 'line-color': '#0a3550', 'line-width': zoom(10, 0.5, 16, 3) } },
     {
       id: 'frontera', type: 'line', source: 'base', 'source-layer': 'boundary', maxzoom: 10,
-      filter: ['<=', ['get', 'admin_level'], 4],
+      filter: ['all', ['<=', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]],
       paint: { 'line-color': '#4a2f70', 'line-width': 1, 'line-dasharray': [3, 2] },
     },
     { id: 'edificio', type: 'fill', source: 'base', 'source-layer': 'building', minzoom: 13.5, paint: { 'fill-color': '#1a1030', 'fill-opacity': zoom(13.5, 0, 14.5, 1), 'fill-outline-color': '#2a1b47' } },
@@ -54,10 +60,10 @@ export const estilo: StyleSpecification = {
     {
       id: 'nombre-calle', type: 'symbol', source: 'base', 'source-layer': 'transportation_name', minzoom: 14.5,
       layout: {
-        'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'name:es'], ['get', 'name']], 'text-font': ['Chakra'],
-        'text-size': zoom(14.5, 9, 18, 13),
+        'symbol-placement': 'line', 'text-field': nombreCalle, 'text-font': ['Chakra'],
+        'text-size': 11, 'symbol-spacing': 170, 'text-padding': 1,
       },
-      paint: { 'text-color': '#8069b4', 'text-halo-color': '#0b0714', 'text-halo-width': 1.4 },
+      paint: { 'text-color': '#a791dd', 'text-halo-color': '#120a22', 'text-halo-width': 1.5 },
     },
     {
       id: 'metro', type: 'symbol', source: 'base', 'source-layer': 'poi', minzoom: 14,

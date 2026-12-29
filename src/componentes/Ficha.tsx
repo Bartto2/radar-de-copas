@@ -45,6 +45,7 @@ const quien = (p: Precio) =>
 export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alCompartir }: Props) {
   const ahora = c.ahora(l.lon)
   const hoy = Math.floor(ahora / 1440)
+  const noche = Math.floor(((ahora + 10080 - 360) % 10080) / 1440) // hasta las seis sigue siendo la noche de ayer
   const e = estado(l.horario, ahora)
   const frase = fraseEstado(e, hoy)
   const n = nivel(l)
@@ -110,11 +111,16 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
 
       <h3>Horario</h3>
       {l.horario && e ? (
-        <table className="horario">
-          <tbody>
-            {tabla(l.horario).map((h, i) => <tr key={i} className={i === hoy ? 'hoy' : ''}><th scope="row">{etiqueta(DIAS_LARGOS[i])}</th><td>{h || 'Cerrado'}</td></tr>)}
-          </tbody>
-        </table>
+        <>
+          <table className="horario">
+            <tbody>
+              {tabla(l.horario).map((h, i) => <tr key={i} className={i === noche ? 'hoy' : ''}><th scope="row">{etiqueta(DIAS_LARGOS[i])}</th><td>{h || 'Cerrado'}</td></tr>)}
+            </tbody>
+          </table>
+          {l.origenHorario === 'osm' && <p className="nota">Lo dice OpenStreetMap{l.anoHorario && `, revisado en ${l.anoHorario}`}. Si vas con el tiempo justo, llama antes.</p>}
+          {l.origenHorario === 'gente' && <p className="nota">Lo cuenta la gente que ha ido.</p>}
+          {l.origenHorario === 'yo' && <p className="nota">Lo dices tú.</p>}
+        </>
       ) : (
         <p className="nota">
           Nadie nos lo ha confirmado. {ciudad.provincia === 'Madrid' && (

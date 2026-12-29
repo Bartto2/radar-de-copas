@@ -68,6 +68,13 @@ describe('de dónde sale cada dato', () => {
     expect(l.precios).toMatchObject({ copa: { origen: 'guia' }, agua: { rango: [2, 2], origen: 'yo' } })
     expect(l.musica).toEqual(['rock', 'techno'])
   })
+  it('tu horario manda sobre el de OpenStreetMap, y el comprobado sobre el tuyo', () => {
+    const l = local({ horario: 'Mo-Su 20:00-02:00', origenHorario: 'osm', anoHorario: 2023 })
+    const mio = chivatazo({ horario: 'Fr 24:00-30:00' })
+    expect(completa(l, undefined, undefined, chivatazo({}))).toMatchObject({ horario: 'Mo-Su 20:00-02:00', origenHorario: 'osm' })
+    expect(completa(l, undefined, undefined, mio)).toMatchObject({ horario: 'Fr 24:00-30:00', origenHorario: 'yo' })
+    expect(completa(l, ficha, undefined, mio)).toMatchObject({ horario: 'Fr 23:00-06:00', origenHorario: 'guia' })
+  })
   it('la música deducida del nombre cede ante la comprobada', () => {
     expect(completa(local({ musica: ['latina'] }), ficha).musica).toEqual(['rock'])
     expect(completa(local({ musica: ['latina'] }), undefined, gente(1)).musica).toEqual(['latina', 'pop'])

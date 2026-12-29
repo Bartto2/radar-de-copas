@@ -1,6 +1,6 @@
 /**
  * Horarios en el formato de OpenStreetMap, en su versión sencilla:
- *   "Th 23:00-05:30; Fr,Sa 23:00-06:00", "Mo-Su 24:00-30:00", "24/7"
+ *   "Th 23:00-05:30; Fr,Sa 23:00-06:00", "Mo-Su 24:00-30:00"
  * Las horas a partir de 24:00 son la madrugada de esa noche: el jueves a las 24:00 es el viernes a las 00:00.
  */
 export const DIAS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const
@@ -26,7 +26,6 @@ export function leeHorario(texto: string): Tramo[] {
 }
 
 function lee(texto: string): Tramo[] {
-  if (texto.trim() === '24/7') return DIAS.map((_, dia) => ({ dia, ini: 0, fin: DIA }))
   const semana: Tramo[][] = DIAS.map(() => [])
   for (const regla of texto.split(';')) {
     const m = regla.trim().match(/^(?:((?:Mo|Tu|We|Th|Fr|Sa|Su)[\w,-]*) )?(.+)$/)
@@ -41,7 +40,13 @@ function lee(texto: string): Tramo[] {
     // Como en OSM, una regla posterior sustituye a la anterior en los mismos días
     for (const dia of dias) semana[dia] = horas.map((h) => ({ dia, ...h }))
   }
-  return semana.flat()
+  // Hay quien parte la noche en dos: "Fr 20:00-24:00; Sa 00:00-03:00"
+  const tramos = semana.flat()
+  return tramos.filter((t) => {
+    const antes = t.ini === 0 && t.fin < DIA / 2 && tramos.find((o) => o.fin === DIA && o.dia === (t.dia + 6) % 7)
+    if (antes) antes.fin += t.fin
+    return !antes
+  })
 }
 
 function leeDias(texto: string): number[] {
