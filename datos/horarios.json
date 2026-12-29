@@ -35,10 +35,6 @@
 "Tu,We 18:00-02:00; Th 18:00-03:00; Fr 18:00-04:00; Sa 16:00-04:00",
 "2026-12-29"
 ],
-"es.restaurantguru.com/Indie-alcazar-Alcazar-de-San-Juan": [
-"Mo 00:00-01:30; We 15:00-00:00; Th,Fr 00:00-01:30,15:00-00:00; Sa,Su 00:00-06:00,15:00-00:00",
-"2026-12-29"
-],
 "fitzmarbella.com": [
 "Th,Fr,Sa,Su 23:00-06:00",
 "2026-12-29"
@@ -55,16 +51,12 @@
 "Th,Fr,Sa 20:00-04:00",
 "2026-12-29"
 ],
-"guiadeatarfe.es/sitio/bahia-uilson-pub": [
-"Mo 21:00-02:00; We 21:00-02:00; Th 22:00-02:00; Fr 21:00-04:00; Sa 21:00-04:00; Su 21:00-04:00",
-"2026-12-29"
-],
 "hanaleicocktailbar.netlify.app": [
 "Mo 21:00-02:00; Tu,We,Th 21:30-02:00; Fr 21:00-03:00; Sa 19:00-03:00; Su 20:30-02:00",
 "2026-12-29"
 ],
 "healthylifehappylife.es/aloha-salamanca": [
-"Mo-Su 11:30-23:30",
+"Mo,Tu,We,Th,Fr,Sa,Su 11:30-23:30",
 "2026-12-29"
 ],
 "http://ardelounge.com": [
@@ -88,7 +80,7 @@
 "2026-12-29"
 ],
 "http://eagletorremolinos.com": [
-"Tu 20:00-23:59; We,Th,Fr,Sa 00:00-04:00,20:00-23:59; Su 00:00-04:00",
+"Tu 20:00-24:00; We,Th,Fr,Sa 00:00-04:00,20:00-24:00; Su 00:00-04:00",
 "2026-12-29"
 ],
 "http://en-tono.es": [
@@ -112,19 +104,19 @@
 "2026-12-29"
 ],
 "http://lacatrina-cocktails-rock.com": [
-"Tu,We,Th,Fr 17:00-23:59; Sa 00:00-01:00,17:00-23:59; Su 00:00-01:00",
+"Tu,We,Th,Fr 17:00-24:00; Sa 00:00-01:00,17:00-24:00; Su 00:00-01:00",
 "2026-12-29"
 ],
 "http://ladespecha.com": [
-"Sa 18:00-23:59",
+"Sa 18:00-24:00",
 "2026-12-29"
 ],
 "http://laposadadelcaballoandaluz.com": [
-"Mo,Tu,We,Th,Fr,Sa,Su 12:30-16:00,20:00-23:59",
+"Mo,Tu,We,Th,Fr,Sa,Su 12:30-16:00,20:00-24:00",
 "2026-12-29"
 ],
 "http://medusashishalounge.com": [
-"Tu 17:00-23:59; We,Th,Fr,Sa 00:00-01:00,17:00-23:59; Su 00:00-01:00",
+"Tu 17:00-24:00; We,Th,Fr,Sa 00:00-01:00,17:00-24:00; Su 00:00-01:00",
 "2026-12-29"
 ],
 "http://mellowshisha.com": [
@@ -140,7 +132,7 @@
 "2026-12-29"
 ],
 "http://tajmahalbormujos.wixsite.com/tajmahal": [
-"Fr 16:30-23:59; Sa 00:00-01:00,16:30-23:59; Su 00:00-01:00",
+"Fr 16:30-24:00; Sa 00:00-01:00,16:30-24:00; Su 00:00-01:00",
 "2026-12-29"
 ],
 "http://www.Jesters-bar.com": [
@@ -152,7 +144,7 @@
 "2026-12-29"
 ],
 "http://www.astralmarbella.es": [
-"Mo-Su 10:00-02:00",
+"Mo,Tu,We,Th,Fr,Sa,Su 10:00-02:00",
 "2026-12-29"
 ],
 "http://www.baroclock.com": [
@@ -231,10 +223,6 @@
 "Fr,Sa 18:00-04:00",
 "2026-12-29"
 ],
-"http://www.madridlux.com/es/clubs/moss-antiguo-faena-madrid": [
-"11:59-06:00",
-"2026-12-29"
-],
 "http://www.malabaclub.com": [
 "Mo,Tu,We,Th,Su 22:00-05:30; Fr,Sa 21:00-06:00",
 "2026-12-29"
@@ -244,7 +232,7 @@
 "2026-12-29"
 ],
 "http://www.metropolitantalavera.com": [
-"We 16:00-23:59; Th,Fr,Sa 00:00-02:00,16:00-23:59; Su 00:00-02:00",
+"We 16:00-24:00; Th,Fr,Sa 00:00-02:00,16:00-24:00; Su 00:00-02:00",
 "2026-12-29"
 ],
 "http://www.miraclemataro.com": [
@@ -336,7 +324,7 @@
 "2026-12-29"
 ],
 "http://www.trampstenerife.com": [
-"Mo-Su 22:00-06:00",
+"Mo,Tu,We,Th,Fr,Sa,Su 22:00-06:00",
 "2026-12-29"
 ],
 "inconfidencebymiles.com": [
@@ -371,10 +359,6 @@
 "Mo,Tu,We,Th,Su 18:30-02:30; Fr,Sa 18:30-03:00",
 "2026-12-29"
 ],
-"madridlux.com/en/club/maxime-madrid": [
-"11:59-06:00",
-"2026-12-29"
-],
 "mantener.cat": [
 "Mo,Tu,We,Th 13:00-00:00; Fr,Sa 13:00-02:00; Su 13:00-17:00",
 "2026-12-29"
@@ -392,7 +376,7 @@
 "2026-12-29"
 ],
 "neonmusicycocktail.es": [
-"Mo 18:00-02:00; We-Th 18:00-02:00; Fr-Su 18:00-02:30",
+"Mo,We,Th 18:00-02:00; Fr,Sa,Su 18:00-02:30",
 "2026-12-29"
 ],
 "osullivansirispub.es": [
@@ -400,7 +384,7 @@
 "2026-12-29"
 ],
 "proadvisory-es.wixsite.com/atmosfera-loungebar": [
-"Tu 10:00-23:59; We,Th,Fr,Sa 00:00-02:00,10:00-23:59; Su 00:00-02:00",
+"Tu 10:00-24:00; We,Th,Fr,Sa 00:00-02:00,10:00-24:00; Su 00:00-02:00",
 "2026-12-29"
 ],
 "psykoshishas.com": [
@@ -420,7 +404,7 @@
 "2026-12-29"
 ],
 "theatticrooftopbar.com": [
-"Mo 11:30-23:59; Tu,We,Th,Fr,Sa,Su 12:00-23:59",
+"Mo 11:30-24:00; Tu,We,Th,Fr,Sa,Su 12:00-24:00",
 "2026-12-29"
 ],
 "theharbourtorrevieja.com": [
@@ -428,19 +412,15 @@
 "2026-12-29"
 ],
 "timepuertosagunto.wixsite.com/time": [
-"Tu 18:00-23:59; We,Th,Fr 00:00-01:30,18:00-23:59; Sa 00:00-01:30,16:30-23:59; Su 00:00-01:30",
+"Tu 18:00-24:00; We,Th,Fr 00:00-01:30,18:00-24:00; Sa 00:00-01:30,16:30-24:00; Su 00:00-01:30",
 "2026-12-29"
 ],
 "toms-taverntorremolinos.localo.site": [
-"Mo,Tu,We,Th,Fr,Sa,Su 12:00-23:59",
-"2026-12-29"
-],
-"tucofre.com/arrecife/el-delicioso": [
-"Tu,We 08:00-12:00,18:00-23:59; Th,Fr,Sa 08:00-14:00,18:00-03:00; Su 09:00-14:00,18:00-23:59",
+"Mo,Tu,We,Th,Fr,Sa,Su 12:00-24:00",
 "2026-12-29"
 ],
 "turf53madrid.wixsite.com/turf53": [
-"Th 22:30-23:59; Fr 00:00-03:00,22:30-23:59; Sa 00:00-03:30,22:30-23:59; Su 00:00-03:30",
+"Th 22:30-24:00; Fr 00:00-03:00,22:30-24:00; Sa 00:00-03:30,22:30-24:00; Su 00:00-03:30",
 "2026-12-29"
 ],
 "unicovalencia.com": [
@@ -448,7 +428,7 @@
 "2026-12-29"
 ],
 "wind3pcharteribiza.com": [
-"Mo-Su 08:00-00:00",
+"Mo,Tu,We,Th,Fr,Sa,Su 08:00-00:00",
 "2026-12-29"
 ],
 "www.arenaboiro.es": [
@@ -460,7 +440,7 @@
 "2026-12-29"
 ],
 "www.caluana.com/#bar": [
-"Mo,Tu,We,Th,Su 20:00-23:30; We,Th,Fr 13:30-16:00; Fr,Sa 19:45-00:00; Sa,Su 13:15-16:30",
+"Mo,Tu 20:00-23:30; We,Th 13:30-16:00,20:00-23:30; Fr 13:30-16:00,19:45-00:00; Sa 13:15-16:30,19:45-00:00; Su 13:15-16:30,20:00-23:30",
 "2026-12-29"
 ],
 "www.chinois.com": [
@@ -468,7 +448,7 @@
 "2026-12-29"
 ],
 "www.elpalacio-frigiliana.com": [
-"Th 15:00-23:59; Fr,Sa 00:00-02:00,15:00-23:59; Su 00:00-02:00",
+"Th 15:00-24:00; Fr,Sa 00:00-02:00,15:00-24:00; Su 00:00-02:00",
 "2026-12-29"
 ],
 "www.farolabcn.com": [
@@ -476,7 +456,7 @@
 "2026-12-29"
 ],
 "www.hotelbenalma.com/es/rooftop": [
-"Mo-Su 17:00-00:00",
+"Mo,Tu,We,Th,Fr,Sa,Su 17:00-00:00",
 "2026-12-29"
 ],
 "www.kahalabarcelona.com": [
@@ -488,15 +468,15 @@
 "2026-12-29"
 ],
 "www.mambo.club/anonymous/privateParty/index": [
-"Mo-Th 12:00-03:00; Fr-Sa 12:00-04:00; Su 12:00-03:00",
+"Mo,Tu,We,Th,Su 12:00-03:00; Fr,Sa 12:00-04:00",
 "2026-12-29"
 ],
 "www.monnaclub.es": [
-"Fr 23:00-07:30; Sa 23:00-07:30",
+"Fr,Sa 23:00-07:30",
 "2026-12-29"
 ],
 "www.nolabarcelona.com/es": [
-"Tu 17:00-23:59; We,Th,Fr 00:00-02:00,17:00-23:59; Sa 00:00-03:00,17:00-23:59; Su 00:00-03:00",
+"Tu 17:00-24:00; We,Th,Fr 00:00-02:00,17:00-24:00; Sa 00:00-03:00,17:00-24:00; Su 00:00-03:00",
 "2026-12-29"
 ],
 "www.novacocktailbar.com": [
@@ -532,7 +512,7 @@
 "2026-12-29"
 ],
 "www.samsaclub.es": [
-"Th 20:20-23:59; Fr 00:00-05:00,20:00-23:59; Sa 00:00-05:30,20:00-23:59; Su 00:00-05:30",
+"Th 20:20-24:00; Fr 00:00-05:00,20:00-24:00; Sa 00:00-05:30,20:00-24:00; Su 00:00-05:30",
 "2026-12-29"
 ],
 "www.santamartha.es": [
@@ -552,7 +532,7 @@
 "2026-12-29"
 ],
 "www.zestbenidorm.com": [
-"Mo 13:00-00:00; Tu 13:00-00:00; Th 13:00-00:00; Fr 13:00-00:00; Sa 13:00-00:00; Su 13:00-00:00",
+"Mo,Tu,Th,Fr,Sa,Su 13:00-00:00",
 "2026-12-29"
 ],
 "zzpub.es": [

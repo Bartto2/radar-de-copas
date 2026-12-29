@@ -19,7 +19,7 @@ import zlib
 from generar_locales import horario_simple
 
 AGENTE = "leer-horarios/1.0"
-AJENAS = re.compile(r"(^|\.)(facebook|instagram|twitter|x|youtube|tiktok|myspace|tripadvisor|google|linktr|bit|wix|fourvenues|xceed)\.[a-z.]+$")
+AJENAS = re.compile(r"(^|\.)(facebook|instagram|twitter|x|youtube|tiktok|myspace|tripadvisor|google|linktr|bit|wix|fourvenues|xceed|restaurantguru|madridlux|guiadeatarfe|tucofre)\.[a-z.]+$")
 DIAS = ("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su")
 SCRIPT = re.compile(r"<script[^>]+application/ld\+json[^>]*>(.*?)</script>", re.S | re.I)
 HORA = re.compile(r"T?(\d{1,2}):(\d\d)(?::\d\d)?(?:Z|[+-]\d\d:?\d\d)?")
@@ -36,9 +36,25 @@ def nodos(x):
         yield from nodos(y)
 
 
+def ordena(horario):
+    """Junta lo de cada día: en schema.org las reglas se suman; en la app, como en OSM, la última quita a las demás. Y «hasta las 23:59» es medianoche."""
+    semana = {d: set() for d in DIAS}
+    for regla in horario.split("; "):
+        dias, _, horas = regla.rpartition(" ")
+        for t in (dias or "Mo-Su").split(","):
+            a, b = (DIAS.index(d) for d in (t.split("-") * 2)[:2])
+            for k in range((b - a) % 7 + 1):
+                semana[DIAS[(a + k) % 7]] |= set(horas.replace("-23:59", "-24:00").split(",")) - {"off"}
+    juntos = collections.defaultdict(list)
+    for d, horas in semana.items():
+        if horas:
+            juntos[",".join(sorted(horas))].append(d)
+    return "; ".join(f"{','.join(ds)} {h}" for h, ds in juntos.items())
+
+
 def de_tabla(tabla):
-    """De openingHoursSpecification a «Fr,Sa 23:00-06:00», o None si hay algo que no se entiende."""
-    semana = collections.defaultdict(list)
+    """De openingHoursSpecification a «Fr 23:00-06:00; Sa 23:00-06:00», o None si hay algo que no se entiende."""
+    reglas = []
     for t in en_lista(tabla):
         if not isinstance(t, dict):
             return None
@@ -49,14 +65,8 @@ def de_tabla(tabla):
             return None
         a, b = (f"{int(h[1]):02d}:{h[2]}" for h in horas)
         dias = [str(d).rsplit("/", 1)[-1][:2].title() for d in en_lista(t.get("dayOfWeek"))]
-        for d in dias if a != b else ():  # «00:00-00:00» es que ese día no abre
-            if d in DIAS and f"{a}-{b}" not in semana[d]:
-                semana[d].append(f"{a}-{b}")
-    juntos = collections.defaultdict(list)
-    for d in DIAS:
-        if semana[d]:
-            juntos[",".join(sorted(semana[d]))].append(d)
-    return "; ".join(f"{','.join(ds)} {h}" for h, ds in juntos.items()) or None
+        reglas += [f"{d} {a}-{b}" for d in dias if d in DIAS and a != b]  # «00:00-00:00» es que ese día no abre
+    return "; ".join(reglas) or None
 
 
 def nocturno(horario):
@@ -75,8 +85,8 @@ def horario(pagina):
             continue
         for n in nodos(j):
             h = de_tabla(n.get("openingHoursSpecification")) or horario_simple("; ".join(str(x) for x in en_lista(n.get("openingHours"))))
-            if h:
-                vistos.add(horario_simple(h))
+            if h and (h := horario_simple(h)):
+                vistos.add(ordena(h))
     # Si la página habla de varios sitios no se sabe cuál es
     h = vistos.pop() if len(vistos) == 1 else None
     return h if h and nocturno(h) else None

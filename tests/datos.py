@@ -57,7 +57,11 @@ class Webs(unittest.TestCase):
     def test_lee_el_horario(self):
         f = {"@graph": [{"@type": "NightClub", "openingHoursSpecification": [abre(["https://schema.org/Friday", "Saturday"], "23:00", "06:00:00"), abre("Thursday", "23:30", "05:30"), abre("Monday", "00:00", "00:00")]}]}
         self.assertEqual(webs.horario("<html>" + pagina(f, f)), "Th 23:30-05:30; Fr,Sa 23:00-06:00")
-        self.assertEqual(webs.horario(pagina({"openingHours": ["Mo-Th 18:00-02:00", "Fr-Sa 18:00-03:30"]})), "Mo-Th 18:00-02:00; Fr-Sa 18:00-03:30")
+        self.assertEqual(webs.horario(pagina({"openingHours": ["Mo-Th 18:00-02:00", "Fr-Sa 18:00-03:30"]})), "Mo,Tu,We,Th 18:00-02:00; Fr,Sa 18:00-03:30")
+
+    def test_junta_lo_de_cada_dia(self):
+        self.assertEqual(webs.ordena("Fr-Su 20:00-23:59; Sa,Su 00:00-02:00; Mo off"), "Fr 20:00-24:00; Sa,Su 00:00-02:00,20:00-24:00")
+        self.assertEqual(webs.ordena("12:00-02:00"), "Mo,Tu,We,Th,Fr,Sa,Su 12:00-02:00")
 
     def test_lo_que_no_es_de_fiar_no_vale(self):
         todos = ["Monday", "Friday"]

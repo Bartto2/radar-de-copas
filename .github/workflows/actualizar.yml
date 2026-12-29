@@ -58,8 +58,8 @@ jobs:
           (baja descargar_barcelona.py barcelona.json || echo '{"elements": []}' > fuentes/barcelona.json) & pids+=($!) # completa: sin ella se sigue
           for p in "${pids[@]}"; do wait "$p"; done
 
-      # El horario que cada local pone en su web. A mano se miran todas; si no, una parte cada vez. Si falla, se sigue con lo que había
-      - run: timeout 1200 python3 scripts/descargar_horarios.py datos/horarios.json ${{ github.event_name == 'schedule' && '8' || '1' }} || echo "::warning::No se han podido leer las webs"
+      # El horario que cada local pone en su web: una octava parte cada vez, para no molestar. Si falla, se sigue con lo que había
+      - run: timeout 1200 python3 scripts/descargar_horarios.py datos/horarios.json 8 || echo "::warning::No se han podido leer las webs"
       - name: Generar los datos
         run: python3 scripts/generar_locales.py fuentes/sitios.parquet fuentes/barrios.parquet fuentes/osm.json fuentes/censo.json fuentes/barcelona.json
       - run: npm test
