@@ -215,8 +215,8 @@ const pruebas = {
   async 'fuera de Madrid, la norma y las pistas son las de allí'({ abre }) {
     const p = await abre()
     const mudos = await p.evaluate(() => Promise.all(['28', '29', '45'].map(async (c) => {
-      const { ciudades, zonas, locales } = await (await fetch(`datos/${c}.json`)).json()
-      return locales.find((l) => l[2] === 0 && !l[6] && !l[9] && (c !== '28' || ciudades[zonas[l[5]][2]][0] === 'Aranjuez'))[0]
+      const { ciudades, zonas, fichas, locales } = await (await fetch(`datos/${c}.json`)).json()
+      return locales.find((l) => l[2] === 0 && !l[6] && !l[9] && !fichas[l[0]] && (c !== '28' || ciudades[zonas[l[5]][2]][0] === 'Aranjuez'))[0]
     })))
     const nota = async (id, frase) => {
       await p.evaluate((i) => { location.hash = `/g/${i}` }, id)
@@ -418,7 +418,10 @@ const pruebas = {
         return document.querySelectorAll('.tarjeta').length > n
       }, tanda)
     }
-    const donde = await lista.evaluate((e) => { e.scrollTop -= 900; return e.scrollTop })
+    await lista.evaluate((e) => {
+      e.scrollTop -= 900
+      e.addEventListener('click', () => { window.donde = e.scrollTop }, { capture: true, once: true }) // el propio toque puede moverla un poco
+    })
     const n = await p.locator('.tarjeta').count()
     assert(n > 60)
     const i = await p.locator('.tarjeta').evaluateAll((ts) => ts.findIndex((t) => t.getBoundingClientRect().top > 250))
@@ -427,7 +430,8 @@ const pruebas = {
     await p.waitForTimeout(1200 * LENTO) // que el mapa llegue hasta él
     await p.goBack()
     await titulo.waitFor()
-    assert(Math.abs(await lista.evaluate((e) => e.scrollTop) - donde) < 5, 'sigue por donde iba')
+    const [donde, vuelto] = await lista.evaluate((e) => [window.donde, e.scrollTop])
+    assert(donde > 900 && Math.abs(vuelto - donde) < 5, `sigue por donde iba: estaba en ${donde} y ha vuelto a ${vuelto}`)
     await p.waitForTimeout(900 * LENTO)
     assert.equal(await titulo.innerText(), antes)
     assert(await p.locator('.tarjeta').count() >= n)

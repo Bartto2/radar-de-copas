@@ -2471,7 +2471,6 @@
     "https://ticketsibiza.com/clubs/"
    ]
   },
-  {"busca": "^ikaro$", "cp": "288", "horario": "Th,Fr 22:30-27:30", "fuentes": ["https://www.goandance.com/en/places/spain/madrid"]},
   {"busca": "^ke copas$", "cp": "28", "horario": "Mo-Th 19:00-27:00; Fr,Sa 19:00-28:00", "fuentes": ["https://es.restaurantguru.com/KECOPAS-San-Fernando-de-Henares"]},
   {"busca": "\\bbumangues\\b", "cp": "28100", "horario": "Fr,Sa 23:00-30:00", "fuentes": ["https://www.fiestashoy.com/discotecas/sala-bumangues"]},
   {"busca": "\\bpicadilly\\b", "cp": "28100", "horario": "Fr,Sa 24:00-30:00", "fuentes": ["https://www.fiestashoy.com/discotecas/picadilly-discoteca-latina"]},
