@@ -84,7 +84,7 @@ export function DetalleRuta({ ruta, mia, paradas, c, alCambiar, alBorrar, alComp
       {paradas.length > 0 && (
         <dl className="totales">
           <div><dt>A pie</dt><dd>{m ? `${minutosAPie(m)} min` : '—'}</dd><dd className="nota">{m ? `unos ${distancia(m * 1.3)}` : 'Hace falta otra parada'}</dd></div>
-          <div><dt>Por cabeza</dt><dd>{total ? `${total} €` : '¿?'}</dd><dd className="nota">{faltan ? `y ${faltan === 1 ? 'falta 1' : `faltan ${faltan}`} por cantar` : 'entrada y una copa en cada uno'}</dd></div>
+          <div><dt>Por cabeza</dt><dd>{total ? `${total} €` : '—'}</dd><dd className="nota">{faltan ? `y ${faltan === 1 ? 'falta 1' : `faltan ${faltan}`} por cantar` : 'entrada y una copa en cada uno'}</dd></div>
         </dl>
       )}
       {!paradas.length && <Vacio titulo="Ruta en dique seco" texto="Abre cualquier garito y dale a «A la ruta». Con dos ya se puede liar." />}

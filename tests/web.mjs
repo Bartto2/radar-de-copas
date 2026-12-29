@@ -68,7 +68,7 @@ const pruebas = {
     })
     await p.evaluate((id) => { location.hash = `/g/${id}` }, mudo)
     await p.getByText('En Google: no conocemos su taquilla').waitFor()
-    assert.match(await p.locator('.cuenta').innerText(), /¿\? €/)
+    assert.match(await p.locator('.cuenta').innerText(), /En puerta o gratis/)
   },
 
   async 'busca sin tildes por local, barrio y ciudad'({ abre }) {
@@ -218,6 +218,7 @@ const pruebas = {
     await p.getByText('Horario sin confirmar').first().waitFor()
     await p.locator('.estado', { hasText: 'Hoy, hasta las 06:00 como mucho' }).waitFor() // noche del viernes
     await p.locator('.asa').click()
+    assert.match(await p.locator('.ficha .cuenta').innerText(), /Entrada\s+En puerta o gratis\s+No nos consta el precio\s+Copa\s+Próximamente/)
     const nota = p.locator('.ficha .nota', { hasText: 'consta como café espectáculo' })
     assert.match(await nota.innerText(), /cierra como tarde a las 05:30\. Media hora más los viernes/)
     assert.match(await nota.getByRole('link', { name: 'censo de Madrid' }).getAttribute('href'), /^https:\/\/datos\.madrid\.es\//)
@@ -236,7 +237,7 @@ const pruebas = {
     await p.getByRole('button', { name: /^Chueca/ }).click()
     await p.locator('.cabecera h2', { hasText: 'Chueca' }).waitFor()
     await p.getByRole('button', { name: 'Más baratos' }).click()
-    assert.doesNotMatch(await p.locator('.tarjeta').first().innerText(), /¿\?/)
+    assert.doesNotMatch(await p.locator('.tarjeta').first().innerText(), /Próximamente/)
     assert(await p.locator('.tarjeta').evaluateAll((ts) => ts.every((t) => t.innerText.includes('Chueca'))))
     await p.getByRole('button', { name: 'Barrios', exact: true }).click()
     await p.getByRole('button', { name: 'Barcelona', exact: true }).click()
@@ -359,7 +360,7 @@ const pruebas = {
     await p.getByRole('button', { name: 'Cambiar mi chivatazo' }).click()
     assert.equal(await p.getByRole('textbox', { name: 'Copa' }).inputValue(), '9,5')
     await p.getByRole('button', { name: 'Retirarlo' }).click()
-    assert.match(await p.locator('.cuenta').innerText(), /Copa\s+¿\? €/)
+    assert.match(await p.locator('.cuenta').innerText(), /Copa\s+Próximamente/)
   },
 
   async 'el botón atrás vuelve a donde estaba'({ abre }) {

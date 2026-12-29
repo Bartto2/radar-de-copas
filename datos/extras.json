@@ -2,6 +2,7 @@
   "_nota": "Locales de copas que Overture clasifica en otra categoría (café, bar, restaurante...). Se añaden buscando por nombre y código postal. En de_osm, los que solo están en OpenStreetMap y nadie ha retocado hace poco, pero se sabe que siguen. En corrige, direcciones mal copiadas en el original.",
   "extras": [
     {"busca": "^cafe berlin$", "cp": "28013", "tipo": "directo"},
+    {"busca": "^cafe central$", "cp": "28014", "tipo": "directo"},
     {"busca": "^istar$", "cp": "28001", "tipo": "discoteca"},
     {"busca": "^1862 dry bar$", "cp": "28004", "tipo": "cocteleria"},
     {"busca": "^el intruso$", "cp": "28004", "tipo": "directo"},

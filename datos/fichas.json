@@ -704,8 +704,15 @@
    "taquilla": "https://independanceclub.com/collections/sesiones",
    "fuentes": [
     "https://fiestaismadrid.es/destalles-del-local/independance-club/",
-    "https://www.mejoresdiscotecasmadrid.es/independance-club/"
-   ]
+    "https://www.mejoresdiscotecasmadrid.es/independance-club/",
+    "https://dice.fm/venue/independance-club-8py2"
+   ],
+   "precios": {
+    "entrada": [
+     0,
+     11
+    ]
+   }
   },
   {
    "busca": "^fabrik$",
@@ -1182,6 +1189,14 @@
     "copa": [
      15,
      20
+    ],
+    "cerveza": [
+     16,
+     16
+    ],
+    "agua": [
+     12,
+     12
     ]
    },
    "musica": [
@@ -1193,7 +1208,8 @@
    ],
    "aviso": "Precios de la temporada 2026. Abre por temporada.",
    "fuentes": [
-    "https://backpacktrip.cz/es/discotecas-de-ibiza/"
+    "https://backpacktrip.cz/es/discotecas-de-ibiza/",
+    "https://ticketsibiza.com/clubs/"
    ]
   },
   {
@@ -1207,6 +1223,14 @@
     "copa": [
      18,
      25
+    ],
+    "cerveza": [
+     16,
+     16
+    ],
+    "agua": [
+     12,
+     12
     ]
    },
    "musica": [
@@ -1220,7 +1244,8 @@
    ],
    "aviso": "Precios de la temporada 2026. Abre por temporada.",
    "fuentes": [
-    "https://backpacktrip.cz/es/discotecas-de-ibiza/"
+    "https://backpacktrip.cz/es/discotecas-de-ibiza/",
+    "https://ticketsibiza.com/clubs/"
    ]
   },
   {
@@ -1230,6 +1255,18 @@
     "entrada": [
      30,
      80
+    ],
+    "copa": [
+     22,
+     22
+    ],
+    "cerveza": [
+     15,
+     15
+    ],
+    "agua": [
+     12,
+     12
     ]
    },
    "musica": [
@@ -1244,7 +1281,8 @@
    "aviso": "Precios de la temporada 2026. Abre por temporada.",
    "taquilla": "https://www.amnesia.es/calendar-ibiza/",
    "fuentes": [
-    "https://futuratickets.es/revista/precios-amnesia-ibiza-temporada-2026"
+    "https://futuratickets.es/revista/precios-amnesia-ibiza-temporada-2026",
+    "https://ticketsibiza.com/clubs/"
    ]
   },
   {
@@ -1368,6 +1406,1059 @@
    ],
    "fuentes": [
     "https://www.discoruta.com/discotecas/uthopia-sevilla/"
+   ]
+  },
+  {
+   "busca": "^mondo disko$",
+   "cp": "28014",
+   "precios": {
+    "entrada": [
+     23,
+     23
+    ]
+   },
+   "incluye": 1,
+   "horario": "Th-Sa 23:55-06:00",
+   "musica": [
+    "techno",
+    "house"
+   ],
+   "taquilla": "https://xceed.me/es/madrid/venue/mondo-disko",
+   "fuentes": [
+    "https://www.timeout.es/madrid/es/clubs/mondo-disko",
+    "https://xceed.me/es/madrid/venue/mondo-disko"
+   ]
+  },
+  {
+   "busca": "^lab the ?club$",
+   "cp": "28036",
+   "alias": "LAB theClub",
+   "duplica": "^lab the ?club$",
+   "precios": {
+    "entrada": [
+     15,
+     25
+    ]
+   },
+   "horario": "Th-Sa 24:00-30:00",
+   "musica": [
+    "techno",
+    "house"
+   ],
+   "taquilla": "https://xceed.me/es/madrid/venue/lab-theclub",
+   "fuentes": [
+    "https://www.timeout.es/madrid/es/clubs/lab-theclub",
+    "https://xceed.me/es/madrid/venue/lab-theclub"
+   ]
+  },
+  {
+   "busca": "^varvi the club$",
+   "cp": "28008",
+   "precios": {
+    "entrada": [
+     10,
+     20
+    ]
+   },
+   "incluye": 1,
+   "horario": "Fr,Sa 24:00-30:00",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/varvi-madrid/"
+   ]
+  },
+  {
+   "busca": "^chango club$",
+   "cp": "28010",
+   "precios": {
+    "entrada": [
+     12,
+     17
+    ]
+   },
+   "incluye": 1,
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/chango-madrid/"
+   ]
+  },
+  {
+   "busca": "^mon madrid$",
+   "cp": "28015",
+   "precios": {
+    "entrada": [
+     15,
+     15
+    ]
+   },
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/mon-madrid/"
+   ]
+  },
+  {
+   "busca": "^liberty supper club$",
+   "cp": "28006",
+   "precios": {
+    "entrada": [
+     20,
+     20
+    ]
+   },
+   "incluye": 1,
+   "horario": "Th 24:00-30:00; Fr,Sa 24:00-31:30",
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.timeout.es/madrid/es/clubs/liberty-super-club"
+   ]
+  },
+  {
+   "busca": "^etnia club$",
+   "cp": "28020",
+   "precios": {
+    "entrada": [
+     12,
+     20
+    ]
+   },
+   "incluye": 1,
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/etnia-club-madrid/"
+   ]
+  },
+  {
+   "busca": "^vanity$",
+   "cp": "28010",
+   "precios": {
+    "entrada": [
+     15,
+     15
+    ]
+   },
+   "incluye": 1,
+   "horario": "We 21:00-26:00; Fr,Sa 24:00-30:00",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/vanity-madrid/"
+   ]
+  },
+  {
+   "busca": "^cool madrid$",
+   "cp": "28013",
+   "horario": "Th-Sa 24:00-30:00",
+   "fuentes": [
+    "https://xceed.me/madrid/club/sala-cool"
+   ]
+  },
+  {
+   "busca": "^azucar salsadisco$",
+   "cp": "28012",
+   "precios": {
+    "entrada": [
+     15,
+     25
+    ]
+   },
+   "incluye": 1,
+   "horario": "Th 23:30-05:30; Fr,Sa 23:30-06:00",
+   "musica": [
+    "latina"
+   ],
+   "fuentes": [
+    "https://www.salsavida.com/es/event/spain/madrid/azucar-salsa-disco-madrid-latin-socials/",
+    "https://www.esmadrid.com/noche/azucar-salsa-disco"
+   ]
+  },
+  {
+   "busca": "^cafe central$",
+   "cp": "28014",
+   "alias": "Café Central (Ateneo)",
+   "precios": {
+    "entrada": [
+     17.5,
+     25.25
+    ]
+   },
+   "musica": [
+    "jazz y blues"
+   ],
+   "ofrece": [
+    "conciertos"
+   ],
+   "aviso": "Dos conciertos por noche, a las 20:00 y a las 22:00. El precio depende de la zona.",
+   "fuentes": [
+    "https://www.timeout.es/madrid/es/musica/cafe-central",
+    "https://www.laganzua.net/conciertos/astrid-jones-the-blue-flaps-madrid-1017568"
+   ]
+  },
+  {
+   "busca": "^alchemist 1967$",
+   "cp": "28013",
+   "precios": {
+    "coctel": [
+     14,
+     17
+    ]
+   },
+   "ofrece": [
+    "cócteles"
+   ],
+   "fuentes": [
+    "https://www.timeout.es/madrid/es/bares-y-pubs/alchemist-1967"
+   ]
+  },
+  {
+   "busca": "^hemingway gin",
+   "cp": "28012",
+   "precios": {
+    "coctel": [
+     11,
+     18
+    ]
+   },
+   "ofrece": [
+    "cócteles",
+    "terraza"
+   ],
+   "fuentes": [
+    "https://www.timeout.es/madrid/es/bares-y-pubs/hemingway"
+   ]
+  },
+  {
+   "busca": "^macera$",
+   "cp": "28004",
+   "precios": {
+    "coctel": [
+     10,
+     14
+    ]
+   },
+   "ofrece": [
+    "cócteles"
+   ],
+   "fuentes": [
+    "https://tablejourney.com/spain/madrid/bars/macera-taller-bar/"
+   ]
+  },
+  {
+   "busca": "^cafe populart$",
+   "cp": "28014",
+   "aviso": "Time Out lo da por cerrado. Asegúrate antes de ir.",
+   "fuentes": [
+    "https://www.timeout.es/madrid/es/bares-y-pubs/cafe-populart"
+   ]
+  },
+  {
+   "busca": "^bogui jazz$",
+   "cp": "28004",
+   "aviso": "Time Out lo da por cerrado. Asegúrate antes de ir.",
+   "fuentes": [
+    "https://www.timeout.com/madrid/music/bogui-jazz"
+   ]
+  },
+  {
+   "busca": "^discoteca anden$",
+   "cp": "29008",
+   "precios": {
+    "entrada": [
+     10,
+     15
+    ]
+   },
+   "incluye": 1,
+   "horario": "Th-Sa 23:00-31:00",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/anden-malaga/"
+   ]
+  },
+  {
+   "busca": "^sala cleopatra$",
+   "cp": "29016",
+   "precios": {
+    "entrada": [
+     10,
+     15
+    ]
+   },
+   "incluye": 1,
+   "horario": "Fr,Sa 22:30-28:00; Su 18:30-26:00",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/cleopatra-malaga/"
+   ]
+  },
+  {
+   "busca": "^mirror malaga$",
+   "cp": "29008",
+   "precios": {
+    "entrada": [
+     10,
+     30
+    ]
+   },
+   "musica": [
+    "reguetón"
+   ],
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/mirror-malaga/"
+   ]
+  },
+  {
+   "busca": "^fitz marbella$",
+   "cp": "29660",
+   "precios": {
+    "entrada": [
+     25,
+     25
+    ]
+   },
+   "musica": [
+    "electrónica",
+    "house",
+    "techno"
+   ],
+   "aviso": "Con un dj de los gordos, la entrada llega a 60 €.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/fitz-club-marbella/"
+   ]
+  },
+  {
+   "busca": "^tibu night club$",
+   "cp": "29660",
+   "precios": {
+    "entrada": [
+     6,
+     30
+    ]
+   },
+   "musica": [
+    "reguetón",
+    "latina"
+   ],
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/"
+   ]
+  },
+  {
+   "busca": "^otto zutz$",
+   "cp": "08006",
+   "precios": {
+    "entrada": [
+     10,
+     25
+    ]
+   },
+   "horario": "Fr,Sa 24:00-30:00",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/otto-zutz-club/"
+   ]
+  },
+  {
+   "busca": "^costa breve$",
+   "cp": "08006",
+   "precios": {
+    "entrada": [
+     8,
+     15
+    ]
+   },
+   "horario": "We,Th 24:30-29:00; Fr,Sa 24:30-30:00",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/costa-breve/"
+   ]
+  },
+  {
+   "busca": "^downtown barcelona$",
+   "cp": "08028",
+   "precios": {
+    "entrada": [
+     15,
+     15
+    ]
+   },
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/downtown-discoteca/"
+   ]
+  },
+  {
+   "busca": "^la fira casanova$",
+   "cp": "08036",
+   "precios": {
+    "entrada": [
+     16,
+     16
+    ]
+   },
+   "incluye": 1,
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/la-fira-casanova-barcelona/"
+   ]
+  },
+  {
+   "busca": "^sutton barcelona$",
+   "cp": "08006",
+   "precios": {
+    "entrada": [
+     15,
+     20
+    ],
+    "coctel": [
+     15,
+     15
+    ],
+    "cerveza": [
+     7,
+     7
+    ]
+   },
+   "horario": "We 23:45-29:30; Th 24:00-29:00; Fr,Sa 23:45-30:00",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/sutton-barcelona/",
+    "https://bonjourbarcelone.fr/en/sutton-barcelona"
+   ]
+  },
+  {
+   "busca": "^bling bling barcelona$",
+   "cp": "08006",
+   "precios": {
+    "entrada": [
+     20,
+     20
+    ]
+   },
+   "incluye": 1,
+   "horario": "We-Sa 24:30-29:00",
+   "fuentes": [
+    "https://www.timeout.es/barcelona/es/musica/bling-bling"
+   ]
+  },
+  {
+   "busca": "^input high fidelity",
+   "cp": "08038",
+   "alias": "INPUT High Fidelity Dance Club",
+   "duplica": "^input high fidelity",
+   "precios": {
+    "entrada": [
+     15,
+     20
+    ]
+   },
+   "musica": [
+    "techno",
+    "house"
+   ],
+   "fuentes": [
+    "https://xceed.me/blog/es/13-de-las-mejores-discotecas-en-barcelona-y-el-porque-de-ir-a-todas-este-verano/"
+   ]
+  },
+  {
+   "busca": "^moog$",
+   "cp": "08001",
+   "precios": {
+    "entrada": [
+     11,
+     14
+    ]
+   },
+   "musica": [
+    "techno",
+    "electrónica"
+   ],
+   "fuentes": [
+    "https://ajuntament.barcelona.cat/memoriademocratica/en/detail/sessions-al-moog-mes-de-gener_99400767812"
+   ]
+  },
+  {
+   "busca": "^jamboree$",
+   "cp": "08002",
+   "precios": {
+    "entrada": [
+     12,
+     15
+    ]
+   },
+   "musica": [
+    "hip hop"
+   ],
+   "ofrece": [
+    "varias salas"
+   ],
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/jamboree-barcelona/",
+    "https://barcelona.cat/metropolis/en/detall/99400715380"
+   ]
+  },
+  {
+   "busca": "^paradiso$",
+   "cp": "08003",
+   "precios": {
+    "coctel": [
+     18,
+     20
+    ]
+   },
+   "ofrece": [
+    "cócteles"
+   ],
+   "fuentes": [
+    "https://es.ara.cat/comer/bar-mejores-cocteles-mundo-10-anos-barrio-born-barcelona_1_5643205.html"
+   ]
+  },
+  {
+   "busca": "^bar can bruixa$",
+   "cp": "08028",
+   "precios": {
+    "coctel": [
+     10,
+     10
+    ]
+   },
+   "ofrece": [
+    "cócteles"
+   ],
+   "fuentes": [
+    "https://www.timeout.es/barcelona/es/noticias/la-cocteleria-mas-pequena-de-barcelona-sirve-grandes-cocteles-a-diez-euros-con-tapa-gratis-030326"
+   ]
+  },
+  {
+   "busca": "^copity$",
+   "cp": "03540",
+   "precios": {
+    "entrada": [
+     8.5,
+     8.5
+    ]
+   },
+   "incluye": 1,
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/copity-alicante/"
+   ]
+  },
+  {
+   "busca": "^magma club$",
+   "cp": "03016",
+   "precios": {
+    "entrada": [
+     8,
+     8
+    ]
+   },
+   "incluye": 1,
+   "horario": "Fr,Sa 23:59-31:00",
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/magma-club-alicante/"
+   ]
+  },
+  {
+   "busca": "^upikum club$",
+   "cp": "03001",
+   "precios": {
+    "entrada": [
+     8,
+     8
+    ]
+   },
+   "incluye": 1,
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/upikum-club-alicante/"
+   ]
+  },
+  {
+   "busca": "^marmarela$",
+   "cp": "03003",
+   "precios": {
+    "entrada": [
+     12,
+     12
+    ]
+   },
+   "incluye": 1,
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/marmarela-alicante/"
+   ]
+  },
+  {
+   "busca": "^underclub alicante$",
+   "cp": "03001",
+   "precios": {
+    "entrada": [
+     16,
+     16
+    ]
+   },
+   "incluye": 1,
+   "horario": "Fr,Sa 24:00-31:00",
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/underclub-alicante/"
+   ]
+  },
+  {
+   "busca": "^penelope benidorm$",
+   "cp": "03503",
+   "precios": {
+    "entrada": [
+     15,
+     25
+    ]
+   },
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/penelope-alicante/"
+   ]
+  },
+  {
+   "busca": "^dodo club$",
+   "cp": "30009",
+   "duplica": "^dodo club$",
+   "precios": {
+    "entrada": [
+     8,
+     18
+    ]
+   },
+   "incluye": 1,
+   "musica": [
+    "reguetón",
+    "comercial",
+    "hip hop"
+   ],
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/"
+   ]
+  },
+  {
+   "busca": "^velvet bilbao$",
+   "cp": "48010",
+   "precios": {
+    "entrada": [
+     10,
+     15
+    ]
+   },
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/bilbao/"
+   ]
+  },
+  {
+   "busca": "^bombon club$",
+   "cp": "48009",
+   "precios": {
+    "entrada": [
+     12,
+     15
+    ]
+   },
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/bilbao/"
+   ]
+  },
+  {
+   "busca": "^budha bilbao$",
+   "cp": "48013",
+   "precios": {
+    "entrada": [
+     12,
+     15
+    ]
+   },
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/bilbao/"
+   ]
+  },
+  {
+   "busca": "^sala santana 27$",
+   "cp": "48004",
+   "precios": {
+    "entrada": [
+     12,
+     15
+    ]
+   },
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/bilbao/"
+   ]
+  },
+  {
+   "busca": "^concept nightclub logrono$",
+   "cp": "26003",
+   "duplica": "^grupo concept$",
+   "precios": {
+    "entrada": [
+     12,
+     13
+    ]
+   },
+   "incluye": 1,
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/concept-logrono/"
+   ]
+  },
+  {
+   "busca": "^indara$",
+   "cp": "31002",
+   "precios": {
+    "entrada": [
+     10,
+     12
+    ]
+   },
+   "incluye": 1,
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/indara-pamplona/"
+   ]
+  },
+  {
+   "busca": "^mae west granada$",
+   "cp": "18004",
+   "precios": {
+    "entrada": [
+     9,
+     19
+    ]
+   },
+   "incluye": 1,
+   "ofrece": [
+    "varias salas"
+   ],
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/mae-west-granada/",
+    "https://www.barcelo.com/guia-turismo/es/espana/granada/que-ver/nightlife/"
+   ]
+  },
+  {
+   "busca": "^taboa club$",
+   "cp": "18002",
+   "precios": {
+    "entrada": [
+     12,
+     12
+    ]
+   },
+   "incluye": 1,
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/taboa-granada/"
+   ]
+  },
+  {
+   "busca": "^vizzio club sevilla$",
+   "cp": "41013",
+   "precios": {
+    "entrada": [
+     10,
+     16
+    ]
+   },
+   "incluye": 1,
+   "horario": "We-Sa 24:00-30:30",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/vizzio-club-sevilla/"
+   ]
+  },
+  {
+   "busca": "^occo sevilla$",
+   "cp": "41007",
+   "precios": {
+    "entrada": [
+     15,
+     20
+    ]
+   },
+   "incluye": 1,
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/occo-sevilla/"
+   ]
+  },
+  {
+   "busca": "^abril sevilla$",
+   "cp": "41018",
+   "duplica": "^discoteca abril sevilla$",
+   "precios": {
+    "entrada": [
+     10,
+     10
+    ]
+   },
+   "incluye": 1,
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/discoteca-abril-sevilla/"
+   ]
+  },
+  {
+   "busca": "^room club$",
+   "cp": "46017",
+   "precios": {
+    "entrada": [
+     10,
+     12
+    ]
+   },
+   "incluye": 1,
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/room-club-valencia/"
+   ]
+  },
+  {
+   "busca": "^cachao$",
+   "cp": "46021",
+   "precios": {
+    "entrada": [
+     7,
+     7
+    ]
+   },
+   "horario": "Th-Sa 23:00-27:30",
+   "fuentes": [
+    "https://www.discoruta.com/pubs/cachao-valencia/"
+   ]
+  },
+  {
+   "busca": "^havana the canovas club$",
+   "cp": "46005",
+   "horario": "Th-Sa 24:00-30:30",
+   "fuentes": [
+    "https://www.discoruta.com/havana-club/"
+   ]
+  },
+  {
+   "busca": "^discoteca spook$",
+   "cp": "46012",
+   "precios": {
+    "entrada": [
+     15,
+     15
+    ]
+   },
+   "incluye": 1,
+   "musica": [
+    "techno",
+    "electrónica"
+   ],
+   "aviso": "La copa, solo si entras pronto: mira la hora en la entrada.",
+   "fuentes": [
+    "https://xceed.me/blog/es/las-10-mejores-discotecas-de-valencia-y-por-que-tienes-que-visitarlas/",
+    "https://www.discoruta.com/discotecas/spook-club/"
+   ]
+  },
+  {
+   "busca": "^discoteca barraca$",
+   "cp": "46410",
+   "precios": {
+    "entrada": [
+     15,
+     20
+    ]
+   },
+   "musica": [
+    "house",
+    "electrónica"
+   ],
+   "fuentes": [
+    "https://xceed.me/blog/es/las-10-mejores-discotecas-de-valencia-y-por-que-tienes-que-visitarlas/"
+   ]
+  },
+  {
+   "busca": "^kandhavia$",
+   "cp": "37001",
+   "precios": {
+    "entrada": [
+     10,
+     10
+    ]
+   },
+   "incluye": 3,
+   "fuentes": [
+    "https://www.discoruta.com/nochevieja/salamanca/"
+   ]
+  },
+  {
+   "busca": "^pelicano$",
+   "cp": "15003",
+   "precios": {
+    "entrada": [
+     5,
+     5
+    ]
+   },
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/pelicano-coruna/"
+   ]
+  },
+  {
+   "busca": "^chester meloneras$",
+   "cp": "35100",
+   "precios": {
+    "entrada": [
+     10,
+     10
+    ]
+   },
+   "incluye": 1,
+   "horario": "Fr,Sa 24:00-31:00",
+   "aviso": "Es el precio de salida: según la noche y la hora, sube.",
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/chester-meloneras/"
+   ]
+  },
+  {
+   "busca": "^amok mallorca$",
+   "cp": "07199",
+   "precios": {
+    "entrada": [
+     5,
+     18
+    ]
+   },
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/amok-mallorca/"
+   ]
+  },
+  {
+   "busca": "^fitz mallorca$",
+   "cp": "07014",
+   "precios": {
+    "entrada": [
+     15,
+     25
+    ]
+   },
+   "fuentes": [
+    "https://www.discoruta.com/discotecas/fitz-mallorca/"
+   ]
+  },
+  {
+   "busca": "^bcm mallorca$",
+   "cp": "07181",
+   "precios": {
+    "entrada": [
+     20,
+     25
+    ]
+   },
+   "fuentes": [
+    "https://www.discoruta.com/event/bcm-disco/"
+   ]
+  },
+  {
+   "busca": "^unvrs$",
+   "cp": "07816",
+   "precios": {
+    "entrada": [
+     68,
+     68
+    ],
+    "copa": [
+     25,
+     25
+    ],
+    "cerveza": [
+     16,
+     16
+    ],
+    "agua": [
+     12,
+     12
+    ]
+   },
+   "musica": [
+    "house",
+    "techno",
+    "electrónica"
+   ],
+   "aviso": "Entrada comprada con antelación; en puerta, unos 20 € más. Abre por temporada.",
+   "fuentes": [
+    "https://ticketsibiza.com/clubs/"
+   ]
+  },
+  {
+   "busca": "^ushuaia beach club$",
+   "cp": "07817",
+   "duplica": "^(ants at ushuaia|ushuaia vip area)$",
+   "precios": {
+    "entrada": [
+     75,
+     75
+    ],
+    "copa": [
+     26,
+     26
+    ],
+    "cerveza": [
+     18,
+     18
+    ],
+    "agua": [
+     13,
+     13
+    ]
+   },
+   "musica": [
+    "house",
+    "electrónica"
+   ],
+   "aviso": "Entrada comprada con antelación; en puerta, unos 20 € más. Abre por temporada.",
+   "fuentes": [
+    "https://ticketsibiza.com/clubs/"
+   ]
+  },
+  {
+   "busca": "^dc10$",
+   "cp": "07818",
+   "precios": {
+    "entrada": [
+     65,
+     65
+    ],
+    "copa": [
+     15,
+     15
+    ],
+    "cerveza": [
+     10,
+     10
+    ],
+    "agua": [
+     8,
+     8
+    ]
+   },
+   "musica": [
+    "techno",
+    "house"
+   ],
+   "aviso": "Entrada comprada con antelación; en puerta, unos 20 € más. Abre por temporada.",
+   "fuentes": [
+    "https://ticketsibiza.com/clubs/"
+   ]
+  },
+  {
+   "busca": "^eden( ibiza)?$",
+   "cp": "07820",
+   "duplica": "^eden( ibiza)?$",
+   "precios": {
+    "entrada": [
+     30,
+     30
+    ],
+    "copa": [
+     13,
+     13
+    ],
+    "cerveza": [
+     8,
+     8
+    ],
+    "agua": [
+     5,
+     5
+    ]
+   },
+   "aviso": "Entrada comprada con antelación; en puerta, unos 20 € más. Abre por temporada.",
+   "fuentes": [
+    "https://ticketsibiza.com/clubs/"
    ]
   }
  ]

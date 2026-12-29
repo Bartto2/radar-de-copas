@@ -214,7 +214,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .cuenta dt { color: var(--apagado); font-size: 15px; }
 .cuenta dd { font-size: 23px; line-height: 1.2; font-weight: 700; }
 .cuenta dd b { color: var(--nivel); white-space: nowrap; }
-.cuenta dd i { color: var(--lila); font-style: normal; }
+.cuenta dd i { color: var(--lila); font-style: normal; font-size: 18px; }
 .cuenta .tique { padding: 1px 12px; }
 .cuenta .nota { grid-column: 2; font-size: 13.5px; font-weight: 400; }
 .cuenta .nota:empty { display: none; }

@@ -1,6 +1,6 @@
 import { useDetalle } from '../lib/carga'
 import { dominio, direccionWeb, enlaceMaps, entradas } from '../lib/enlaces'
-import { CONCEPTO, EN_CENSO, etiqueta, fraseEstado, NIVEL, TIPO } from '../lib/frases'
+import { CONCEPTO, EN_CENSO, etiqueta, fraseEstado, NIVEL, PENDIENTE, SIN_ENTRADA, TIPO } from '../lib/frases'
 import { DIAS_LARGOS, estado, nocheDe, tabla, tope } from '../lib/horario'
 import { bebida, euros, medio, nivel } from '../lib/precio'
 import { CONCEPTOS } from '../lib/tipos'
@@ -73,12 +73,12 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
         <dl>
           <div>
             <dt>Entrada</dt>
-            <dd>{precios.entrada ? <Tique p={precios.entrada} /> : <i>¿? €</i>}</dd>
-            {l.incluye ? <dd className="nota">Con {l.incluye === 1 ? 'una copa' : `${l.incluye} copas`} dentro</dd> : precios.entrada && <dd className="nota">{quien(precios.entrada)}</dd>}
+            <dd>{precios.entrada ? <Tique p={precios.entrada} /> : <i>{SIN_ENTRADA}</i>}</dd>
+            {l.incluye ? <dd className="nota">Con {l.incluye === 1 ? 'una copa' : `${l.incluye} copas`} dentro</dd> : <dd className="nota">{precios.entrada ? quien(precios.entrada) : 'No nos consta el precio'}</dd>}
           </div>
           <div>
             <dt>{b ? CONCEPTO[b.concepto] : 'Copa'}</dt>
-            <dd>{b ? <b>{euros(b.precio.rango)}</b> : <i>¿? €</i>}</dd>
+            <dd>{b ? <b>{euros(b.precio.rango)}</b> : <i>{PENDIENTE}</i>}</dd>
             {b && <dd className="nota">{quien(b.precio)}</dd>}
           </div>
         </dl>
@@ -115,8 +115,10 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
 
       {l.aviso && <p className="aviso"><Icono n="aviso" />{l.aviso}</p>}
 
-      {l.musica.length > 0 && <><h3>Lo que suena</h3><p className="etiquetas">{l.musica.map((m) => <span key={m}>{etiqueta(m)}</span>)}</p></>}
-      {l.ofrece.length > 0 && <><h3>Lo que ofrece</h3><p className="etiquetas">{l.ofrece.map((m) => <span key={m}>{etiqueta(m)}</span>)}</p></>}
+      <h3>Lo que suena</h3>
+      <Etiquetas de={l.musica} />
+      <h3>Lo que ofrece</h3>
+      <Etiquetas de={l.ofrece} />
 
       <h3>Horario</h3>
       {l.horario && e ? (
@@ -132,7 +134,7 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
         </>
       ) : (
         <p className="nota">
-          Nadie nos lo ha confirmado. {l.censo && l.censo !== 'cerrado' && l.censo !== 'baja' ? (
+          {PENDIENTE}: nadie nos lo ha confirmado. {l.censo && l.censo !== 'cerrado' && l.censo !== 'baja' ? (
             <>En el <a href={CENSO} target="_blank" rel="noreferrer">censo de Madrid</a> consta como {EN_CENSO[l.censo]},
               que <a href={NORMA} target="_blank" rel="noreferrer">por norma</a> cierra como tarde a las {tope(l.censo)}</>
           ) : ciudad.provincia === 'Madrid' && (
@@ -166,6 +168,9 @@ export function Ficha({ l, c, consultado, vecinos, mio, alRuta, alChivar, alComp
     </article>
   )
 }
+
+const Etiquetas = ({ de }: { de: string[] }) =>
+  de.length ? <p className="etiquetas">{de.map((m) => <span key={m}>{etiqueta(m)}</span>)}</p> : <p className="nota">{PENDIENTE}</p>
 
 /** Lo que se paga alrededor, solo con precios que se conocen. */
 function Pista({ vecinos, zona }: { vecinos: Local[]; zona: string }) {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { fraseEstado, TIPO } from '../lib/frases'
+import { fraseEstado, PENDIENTE, TIPO } from '../lib/frases'
 import { estado, nocheDe, tope } from '../lib/horario'
 import { bebida, euros, nivel } from '../lib/precio'
 import { distancia, metros } from '../lib/ruta'
@@ -45,7 +45,7 @@ export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactN
         <span className={`precios nivel${n}`}>
           {l.precios.entrada && <span><small>Entrada</small><Tique p={l.precios.entrada} /></span>}
           {b && <span><small>{b.concepto === 'copa' ? 'Copa' : b.concepto === 'coctel' ? 'Cóctel' : 'Cerveza'}</small><b>{euros(b.precio.rango)}</b></span>}
-          {!l.precios.entrada && !b && <span className="mudo">¿? €</span>}
+          {!l.precios.entrada && !b && <span className="mudo">{PENDIENTE}</span>}
         </span>
       </button>
       {extra}
