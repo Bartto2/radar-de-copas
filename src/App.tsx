@@ -21,12 +21,12 @@ import { Yo } from './componentes/Yo'
 import { usePorProvincia, useTodo } from './lib/carga'
 import type { Todo } from './lib/carga'
 import { codigoDe, completa, provinciaDe, TODAS } from './lib/datos'
-import { cuantos, erratas, nombreZonas, norma, parecido, pasa, porCerca, seSabe, SIN_FILTROS } from './lib/filtros'
+import { casi, cuantos, nombreZonas, norma, parecido, pasa, porCerca, seSabe, SIN_FILTROS } from './lib/filtros'
 import { CARGA, etiqueta, fraseBarrio, fraseEstado, PECADO, PERDON, TAMBIEN, VACIO } from './lib/frases'
 import { estado, nocheDe, podria } from './lib/horario'
 import { avisaDe, bajaGente } from './lib/nube'
 import { comparte, useAhora, useCamino, useMedia } from './lib/pantalla'
-import { daEjemplo, gasto, tienePrecio } from './lib/precio'
+import { gastoEstimado, tienePrecio } from './lib/precio'
 import { distancia, metros } from './lib/ruta'
 import { MAX_PARADAS, MUSICAS, OFERTAS } from './lib/tipos'
 import type { Local, Punto, Ruta } from './lib/tipos'
@@ -131,14 +131,12 @@ function Noche({ todo }: { todo: Todo }) {
   // ---- Datos
   const { favoritos, rutas, aportes } = u.datos
   const misFavoritos = useMemo(() => new Set(favoritos), [favoritos])
-  /** Los que tienen precio de una guía: con ellos se compara lo que dice uno solo. */
+  /** Los que tienen precio de una guía: con ellos se compara lo que dice uno solo y se estima lo que no se sabe. */
   const conocidos = useMemo(() => todo.locales.flatMap((l) => (fichas[l.id]?.precios ? completa(l, fichas[l.id]) : [])), [todo.locales, fichas])
   const locales = useMemo(() => {
     const mios = new Map(aportes.map((a) => [a.local_id, a]))
     return todo.locales.map((l) => completa(l, fichas[l.id], gente[provinciaDe(l.id)]?.get(l.id), mios.get(l.id), conocidos))
   }, [todo.locales, fichas, gente, aportes, conocidos])
-  /** Los que sirven para estimar la copa de sus vecinos. */
-  const cobran = useMemo(() => locales.filter(daEjemplo), [locales])
   const porId = useMemo(() => new Map(locales.map((l) => [l.id, l])), [locales])
   const deIds = useCallback((ids: string[]) => ids.flatMap((id) => porId.get(id) ?? []), [porId])
 
@@ -165,7 +163,7 @@ function Noche({ todo }: { todo: Todo }) {
   // ---- Mapa y lista: primero lo que cumple los filtros, luego lo que está abierto y por último la zona
   const pide = useDeferredValue(filtros)
   const noche = nocheDe(ahora(MERIDIANO))
-  const valen = useMemo(() => (cuantos({ ...pide, abierto: false, zonas: [] }) ? locales.filter((l) => pasa(l, pide, noche, cobran)) : locales), [locales, pide, noche, cobran])
+  const valen = useMemo(() => (cuantos({ ...pide, abierto: false, zonas: [] }) ? locales.filter((l) => pasa(l, pide, noche, conocidos)) : locales), [locales, pide, noche, conocidos])
   const deAhora = useMemo(
     () => (pide.abierto ? valen.filter((l) => abiertos.has(l.id) || (pide.quiza && dudosos.has(l.id))) : valen),
     [valen, pide.abierto, pide.quiza, abiertos, dudosos],
@@ -208,11 +206,10 @@ function Noche({ todo }: { todo: Todo }) {
     let ciudades = de(Object.values(lugares.ciudades), (c) => c.nombre, 4, lejania)
     const garitos = (p?: (t: string) => number) => de(locales, (l) => l.nombre, 60, (l) => metros(yo ?? centro, [l.lon, l.lat]), p).map((r) => r.x)
     let suyos = garitos()
-    // Con los dedos torpes de las tantas: se perdona una letra cada cuatro o cinco
-    const casi = (t: string) => +(erratas(t, q) <= (q.length > 7 ? 2 : 1))
-    if (!barrios.length && !ciudades.length && q.length > 3) {
-      if (!suyos.some((l) => parecido(l.nombre, q) > 2)) ciudades = de(Object.values(lugares.ciudades), (c) => c.nombre, 2, lejania, casi)
-      if (!suyos.length) suyos = garitos(casi)
+    const torpe = (t: string) => +casi(t, q)
+    if (!barrios.length && !ciudades.length) {
+      if (!suyos.some((l) => parecido(l.nombre, q) > 2)) ciudades = de(Object.values(lugares.ciudades), (c) => c.nombre, 2, lejania, torpe)
+      if (!suyos.length) suyos = garitos(torpe)
     }
     return {
       musica: q.length > 2 ? MUSICAS.filter((m) => parecido(`${m} ${TAMBIEN[m] ?? ''}`, q) > 1) : [],
@@ -246,12 +243,13 @@ function Noche({ todo }: { todo: Todo }) {
     const muerto = (l: Local) => +(l.censo === 'cerrado' || l.censo === 'baja') // quizá: van los últimos
     const dentro = pide.zonas.length ? visibles : visibles.filter(enVista)
     if (orden === 'barato') {
-      return dentro.filter(tienePrecio).sort((a, b) => gasto(a)! - gasto(b)!).concat(dentro.filter((l) => !tienePrecio(l)))
+      return dentro.map((l) => ({ l, g: gastoEstimado(l, conocidos) }))
+        .sort((a, b) => muerto(a.l) - muerto(b.l) || a.g - b.g || +tienePrecio(b.l) - +tienePrecio(a.l)).map((x) => x.l)
     }
     if (orden === 'cerca' && yo) return dentro.toSorted((a, b) => muerto(a) - muerto(b) || metros(yo, [a.lon, a.lat]) - metros(yo, [b.lon, b.lat]))
     const peso = (l: Local) => +seSabe(l, pide) * 4 + +abiertos.has(l.id) * 2 + +tienePrecio(l) - muerto(l) // lo seguro, antes que lo estimado
     return dentro.map((l) => ({ l, p: peso(l) })).sort((a, b) => b.p - a.p).map((x) => x.l)
-  }, [lejos, visibles, pide, enVista, orden, yo, abiertos])
+  }, [lejos, visibles, pide, enVista, orden, yo, abiertos, conocidos])
   /** Lo que se ve en el mapa, aunque haya una zona elegida. */
   const aqui = useMemo(() => valen.filter(enVista), [valen, enVista])
   const abiertosAqui = useMemo(() => aqui.filter((l) => abiertos.has(l.id)).length, [aqui, abiertos])
@@ -320,7 +318,11 @@ function Noche({ todo }: { todo: Todo }) {
     setBusca('')
     ir('/')
     setAltura('baja')
-    alMapa((m) => m.encuadra(Object.values(lugares.zonas).filter((z) => z.ciudad === i).map((z) => z.punto), 13.4))
+    // Alrededor de la zona con más noche, hasta juntar cuatro de cada cinco garitos: con las afueras se quedaría lejísimos
+    const zonas = Object.values(lugares.zonas).filter((z) => z.ciudad === i).sort((a, b) => b.n - a.n)
+    let quedan = lugares.ciudades[i].n * 0.8
+    const juntas = zonas.toSorted((a, b) => metros(zonas[0].punto, a.punto) - metros(zonas[0].punto, b.punto)).filter((z) => { const cabe = quedan > 0; quedan -= z.n; return cabe })
+    alMapa((m) => m.encuadra(juntas.map((z) => z.punto), 13.4))
   }, [ir, lugares, alMapa, sinZona])
   const encuadraZonas = () => alMapa((m) => {
     const puntos = filtros.zonas.flatMap((i): Punto[] => {
@@ -391,7 +393,7 @@ function Noche({ todo }: { todo: Todo }) {
   const { yo: cuenta, accesos, mira } = u
   useEffect(() => { if (dialogo?.startsWith('chivato') && !cuenta && !accesos) mira().catch(() => {}) }, [dialogo, cuenta, accesos, mira])
 
-  const c: Contexto = { lugares, ahora, yo, favoritos: misFavoritos, cobran, abre }
+  const c: Contexto = { lugares, ahora, yo, favoritos: misFavoritos, conocidos, abre }
   const buscando = pestana === '' && !elegido && hallado
   const va = u.yo ? 'publico' : accesos?.length ? 'espera' : 'movil'
 
@@ -412,7 +414,7 @@ function Noche({ todo }: { todo: Todo }) {
     cabecera = <CabeceraFicha l={elegido} c={c} alPecar={() => peca(elegido)} alCerrar={cierra} />
     cuerpo = (
       <Ficha
-        key={elegido.id} l={elegido} c={c} consultado={espana?.consultado} todos={locales} mio={aportes.find((a) => a.local_id === elegido.id)} soloMio={!u.yo}
+        key={elegido.id} l={elegido} c={c} consultado={espana?.consultado} mio={aportes.find((a) => a.local_id === elegido.id)} soloMio={!u.yo}
         alPecar={() => peca(elegido)} alRuta={() => setDialogo(rutas.length ? 'a-la-ruta' : 'nueva-ruta')} alChivar={() => setDialogo('chivato')} alSonar={() => setDialogo('chivato-musica')}
         alAvisar={gente[provinciaDe(elegido.id)]?.has(elegido.id) ? () => denuncia(elegido.id) : undefined}
         alCompartir={() => pasalo(elegido.nombre, `Te espero en ${elegido.nombre}. Si no vienes, lo entenderé. Mentira.`, `/g/${elegido.id}`)}
@@ -520,7 +522,7 @@ function Noche({ todo }: { todo: Todo }) {
       cabecera = <Titulo t={`${num(espana?.total ?? 0, 'garito', 'garitos')} en España`} s="Acércate o elige ciudad" />
     } else {
       cabecera = <Titulo t={n ? `${num(n, 'garito', 'garitos')} a la vista` : 'Nada a la vista'} s={
-        (abiertas ? `${num(abiertas, 'abierto', 'abiertos')} ahora mismo` : n ? 'Los que sueltan el precio, primero' : 'Mueve el mapa o quita algún capricho') + caprichos
+        (abiertas ? `${num(abiertas, 'abierto', 'abiertos')} ahora mismo` : n ? (orden === 'fama' && tienePrecio(lista[0]) ? 'Los que sueltan el precio, primero' : 'A ver quién cae hoy') : 'Mueve el mapa o quita algún capricho') + caprichos
       } />
     }
     // Los que podrían estar abiertos y no salen porque nadie ha confirmado su horario

@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { fraseBarrio } from '../lib/frases'
 import { bebida, euros, medio, nivel } from '../lib/precio'
 import type { Nivel } from '../lib/precio'
-import { norma } from '../lib/filtros'
-import { TIPOS } from '../lib/tipos'
+import { casi, norma } from '../lib/filtros'
+import { TESTIGOS, TIPOS } from '../lib/tipos'
 import type { Local, Tipo } from '../lib/tipos'
 import type { Lugares } from '../lib/datos'
 import { Coctel } from './Coctel'
@@ -38,7 +38,7 @@ export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, llegando, 
       z.n++
       z.tipos[l.tipo] = (z.tipos[l.tipo] ?? 0) + 1
       const b = bebida(l)
-      if (b?.concepto === 'copa') z.copas.push(medio(b.precio))
+      if (b?.concepto === 'copa' && (b.precio.origen === 'guia' || (b.precio.votos ?? 0) >= TESTIGOS)) z.copas.push(medio(b.precio))
       z.nivel = Math.max(z.nivel, nivel(l)) as Nivel
       r.set(l.zona, z)
     }
@@ -50,9 +50,13 @@ export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, llegando, 
 
   const esta = lugares.ciudades[ciudad]
   if (!esta) return llegando // se entró por un enlace a otra provincia y aún no ha llegado el índice
-  const pasa = (i: number) => !busca || norma(lugares.zonas[i].nombre + ' ' + (lugares.zonas[i].oficial ?? '')).includes(norma(busca))
-  const dentro = zonas.filter(([i]) => lugares.zonas[i].ciudad === ciudad && pasa(i))
-  const fuera = zonas.filter(([i]) => lugares.zonas[i].ciudad !== ciudad && lugares.ciudades[lugares.zonas[i].ciudad].provincia === esta.provincia && pasa(i))
+  const suyas = zonas.filter(([i]) => lugares.ciudades[lugares.zonas[i].ciudad].provincia === esta.provincia)
+  const q = norma(busca.trim())
+  const con = (vale: (texto: string, q: string) => boolean) => suyas.filter(([i]) => vale(`${lugares.zonas[i].nombre} ${lugares.zonas[i].oficial ?? ''}`, q))
+  const tal = con((t) => norma(t).includes(q))
+  const halladas = tal.length ? tal : con(casi)
+  const dentro = halladas.filter(([i]) => lugares.zonas[i].ciudad === ciudad)
+  const fuera = halladas.filter(([i]) => lugares.zonas[i].ciudad !== ciudad)
 
   return (
     <div className="barrios">

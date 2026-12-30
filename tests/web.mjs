@@ -113,8 +113,8 @@ const pruebas = {
     // La que no se sabe puede ser gratis: sale también, detrás de las que sí, y con «Precio seguro» no
     const deQue = () => p.locator('.tarjeta .precios > span:first-child').evaluateAll((xs) => xs.map((x) => (x.querySelector('.tique') ? 'sabe' : x.innerText.replace(/\s+/g, ' '))))
     const entradas = await deQue()
-    assert.equal(entradas[0], 'sabe')
-    assert(entradas.slice(entradas.findLastIndex((x) => x === 'sabe') + 1).every((x) => x === 'Entrada En puerta o gratis'), entradas.join())
+    const sabidas = entradas.filter((x) => x === 'sabe').length
+    assert(sabidas > 0 && entradas.every((x, i) => x === (i < sabidas ? 'sabe' : 'Entrada En puerta o gratis')), entradas.join())
     await chip('Entrada hasta 15 €').click()
     await v.getByRole('slider').fill('0')
     await v.getByText('Donde no sabemos la entrada pone «En puerta o gratis»').waitFor()
@@ -137,6 +137,14 @@ const pruebas = {
     await v.getByRole('button', { name: /^Ver/ }).click()
     await p.locator('.tarjeta', { hasText: /unos \d+ €/ }).first().waitFor()
     for (const t of await p.locator('.tarjeta').allInnerTexts()) assert(+(/unos (\d+) €/.exec(t)?.[1] ?? 0) <= 10, t)
+    // Lo estimado sale de los vecinos: hay discotecas a «unos 10 €», aunque lo normal en una son 11
+    await chip('Tipo').click()
+    await v.getByRole('button', { name: 'Discotecas' }).click()
+    await v.getByRole('button', { name: /^Ver/ }).click()
+    await p.locator('.tarjeta', { hasText: /Discoteca[^]*unos (\d|10) €/ }).first().waitFor()
+    await chip('Discotecas').click()
+    await v.getByRole('button', { name: 'Quitar' }).click()
+    await v.getByRole('button', { name: 'Cerrar' }).click()
     await chip('Copa hasta 10 €').click()
     await v.getByRole('button', { name: 'Quitar' }).click()
     await v.getByRole('button', { name: 'Cerrar' }).click()
@@ -286,11 +294,22 @@ const pruebas = {
 
   async 'los barrios llevan a sus locales y se ordenan por precio'({ abre }) {
     const p = await abre('#/barrios')
+    await p.getByRole('searchbox', { name: 'Buscar barrio' }).fill('mostolez') // con los dedos torpes
+    await p.getByRole('button', { name: /^Móstoles/ }).waitFor()
     await p.getByRole('searchbox', { name: 'Buscar barrio' }).fill('justicia') // por su nombre oficial
     await p.getByRole('button', { name: /^Chueca/ }).click()
     await p.locator('.cabecera h2', { hasText: 'Chueca' }).waitFor()
+    // De menos a más, contando lo estimado: la entrada que no se sabe, gratis
+    const cuestan = async () => (await p.locator('.tarjeta .precios').allInnerTexts()).map((t) => {
+      const [entrada, beber] = [/Entrada\s+([\d,–]+)/, /(?:Copa|Cóctel|Cerveza)\s+(?:unos )?([\d,–]+)/].map((r) => (r.exec(t)?.[1] ?? '0').split('–').map((x) => +x.replace(',', '.')))
+      return (entrada[0] + entrada.at(-1) + beber[0] + beber.at(-1)) / 2
+    })
+    const vanASubir = (xs) => xs.length > 20 && xs.every((x, i) => !i || x >= xs[i - 1])
+    assert(!vanASubir(await cuestan()))
     await p.getByRole('button', { name: 'Más baratos' }).click()
-    assert.match(await p.locator('.tarjeta').first().innerText(), /(Entrada|Copa|Cóctel|Cerveza)\s+(Gratis|\d)/) // primero los que se saben
+    await p.locator('button[aria-pressed=true]', { hasText: 'Más baratos' }).waitFor()
+    const ahora = await cuestan()
+    assert(vanASubir(ahora), ahora.join())
     assert(await p.locator('.tarjeta').evaluateAll((ts) => ts.every((t) => t.innerText.includes('Chueca'))))
     await p.getByRole('button', { name: 'Barrios', exact: true }).click()
     await p.getByRole('button', { name: 'Barcelona', exact: true }).click()

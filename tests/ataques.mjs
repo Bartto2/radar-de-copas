@@ -597,6 +597,10 @@ const deUno = {
     assert.deepEqual([(await sale()).get(l).precios.copa, (await avisos()).sort()], [{ p: 10, n: 1 }, [0, 3]])
     assert.equal((await jefa.pide('GET', '/api/moderar')).json[0].avisos, 3)
 
+    // Lo demás que han contado del mismo sitio va pegado, aunque haya mucho más nuevo: es lo que se va a dar por bueno
+    const lista = (await jefa.pide('GET', '/api/moderar')).json.map((a) => a.local_id)
+    assert.deepEqual([lista.lastIndexOf(l) - lista.indexOf(l), lista.lastIndexOf(otro) - lista.indexOf(otro)], [1, 0], lista.join())
+
     // La jefa lo da por bueno: los mismos ya no lo pueden esconder, ni aunque luego alguien cuente algo o el autor lo repita igual. Lo de al lado, sin mirar, sigue escondido
     assert.equal((await jefa.pide('POST', '/api/moderar/bueno', { local_id: l })).estado, 204)
     await malo.cambia(chiva({ local_id: l, precios: { copa: 26 } }))
@@ -609,6 +613,14 @@ const deUno = {
     for (const n of vecinos) await avisa(n)
     assert.deepEqual((await sale()).get(l).precios.copa, { p: 10, n: 1 })
     await vecinos[0].cambia({ que: 'borra-aporte', id: l })
+    // Cambiar una sola cosa de lo aprobado, la que sea, ya le quita el visto bueno
+    const [quinto, dice] = [local(5, '44'), { precios: { copa: 10 }, musica: ['rock'], ofrece: ['dj'], horario: 'Fr 23:00-06:00' }]
+    for (const x of [{}, { precios: { copa: 11 } }, { musica: ['pop'] }, { ofrece: ['terraza'] }, { horario: null }]) {
+      await ana.cambia(chiva({ local_id: quinto, ...dice }))
+      await jefa.pide('POST', '/api/moderar/bueno', { local_id: quinto })
+      await ana.cambia(chiva({ local_id: quinto, ...dice, ...x }))
+      assert.equal((await sql(`SELECT revisado FROM aportes WHERE local_id = '${quinto}'`))[0].revisado, +!Object.keys(x).length, JSON.stringify(x))
+    }
 
     // Y veta al malo: ni lo dicho ni lo que diga, ni sus avisos, y él no se entera. A otro admin no se le puede
     await jefa.pide('POST', '/api/moderar/vetar', { usuario: malo.id })

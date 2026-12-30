@@ -116,6 +116,8 @@ describe('lo que llega de fuera', () => {
   it('sabe qué correos llegan al mismo buzón', () => {
     for (const de of [buzon, persona]) expect(['a.n.a+1@gmail.com', 'ana@googlemail.com', 'ana@gmail.com'].map(de)).toEqual(Array(3).fill('ana@gmail.com'))
     expect(['Ana.b+1@hotmail.es', 'ana.b+x+y@icloud.com', 'ana.b+1@hotmail.es.malo.com'].map((c) => persona(c.toLowerCase()))).toEqual(['ana.b@hotmail.es', 'ana.b@icloud.com', 'ana.b+1@hotmail.es.malo.com'])
+    for (const d of ['outlook.com', 'outlook.es', 'live.com', 'me.com', 'mac.com', 'proton.me', 'protonmail.com']) expect(persona(`ana+1@${d}`)).toBe(`ana@${d}`)
+    expect(persona('ana+1@mioutlook.com')).toBe('ana+1@mioutlook.com')
     // En otro sitio, ana+1 puede ser otra persona: si fueran la misma cuenta, entraría en la de Ana
     expect([buzon('a.na+1@ejemplo.es'), persona('a.na+1@ejemplo.es')]).toEqual(['a.na@ejemplo.es', 'a.na+1@ejemplo.es'])
   })
@@ -162,6 +164,7 @@ describe('el resumen de lo que cuenta la gente', () => {
     const [a, b] = ['Fr 23:00-06:00', 'Sa 23:00-06:00']
     expect(resume(L, [a, b, b].map((horario) => de({ horario })))).toMatchObject({ horario: b, abren: 2 })
     expect(resume(L, [de({})])).toMatchObject({ horario: null, abren: 0 })
+    for (const n of [1, 3]) expect(resume(L, [...Array(n).fill(a), ...Array(n).fill(b)].map((horario) => de({ horario })))).toMatchObject({ horario: null, abren: 0 }) // empate
     const parecidos = ['Fr 23:00-05:00', 'Fr 23:30-06:00', 'Fr 23:00-05:30', 'Fr 24:00-30:00']
     expect(resume(L, [b, b, b, ...parecidos].map((horario) => de({ horario })))).toMatchObject({ horario: null, abren: 0 }) // tres compinchados no mandan
   })
@@ -182,6 +185,10 @@ describe('el resumen de lo que cuenta la gente', () => {
     expect(quedan(dice('a', 10, [...sitios.slice(0, 3), ...muchos, '28ddddddddd1', '28ddddddddd2', '28ddddddddd3']), dice('x', 25), dice('y', 25), dice('z', 25))).toBe('axyz')
     expect(quedan(...verdad, dice('x', 25), dice('y', 25), dice('z', 25))).toBe('abcxyz')
     expect(quedan(...verdad, dice('y', 25), dice('z', 25))).toBe('abc') // dos contra tres, sí
+    // Al que desmienten más de tres no le vale contar otros muchos sitios; si son los mismos tres, uno de cada tres
+    const mas = (n: number) => Array.from({ length: n }, (_, i) => `28eeeeeeeee${i}`)
+    expect(quedan(...verdad, dice('d', 10, sitios.slice(0, 1)), dice('z', 25, sitios.slice(0, 3)), dice('z', 10, mas(9)))).toBe('abcd')
+    expect([6, 7].map((n) => quedan(...verdad, dice('z', 25, sitios.slice(0, 3)), dice('z', 10, mas(n))))).toEqual(['abc', 'abcz'])
     const varios = (usuario: string, cerveza: number) => sitios.map((local_id) => ({ ...de({ precios: { copa: 10, cerveza } }), local_id, usuario }))
     expect(quedan(varios('a', 5), varios('b', 5), varios('c', 5), varios('z', 15))).toBe('abc') // acertar en la copa no tapa la cerveza
   })
@@ -202,6 +209,7 @@ describe('el resumen de lo que cuenta la gente', () => {
     expect(copa(10, 20)).toEqual({ p: 15, n: 2 })
     expect(copa(10, 10, 15, 20)).toEqual({ p: 11.67, n: 3 })
     for (const mitad of [2, 3, 4]) expect(copa(...Array(mitad).fill(10), ...Array(mitad).fill(24))).toBeUndefined() // empate: manda la guía
+    expect(copa(10, 11, 13, 24, 24, 24)).toBeUndefined() // y si los honrados no dicen todos lo mismo, igual
     expect(copa(32, 35, 38)).toEqual({ p: 35, n: 3 }) // si es verdad, sale
     expect(copa(10, 11, 12, 25, 1)).toEqual({ p: 11, n: 3 })
     expect(copa(10, 10, 15)).toEqual({ p: 11.67, n: 3 }) // justo una vez y media: cuenta

@@ -17,7 +17,6 @@ interface Props {
   /** Cuándo se consultaron los precios. */
   consultado?: string
   /** Los demás, para dar una pista cuando no se sabe el precio. */
-  todos: Local[]
   mio?: Aporte
   /** Lo mío aún no lo ve nadie más: no he entrado con mi cuenta. */
   soloMio: boolean
@@ -52,7 +51,7 @@ const CENSO = 'https://datos.madrid.es/dataset/200085-0-censo-locales'
 const quien = (p: Precio) =>
   p.origen === 'gente' ? (p.votos === 1 ? 'lo dice 1 persona' : `lo dicen ${p.votos} personas`) : p.origen === 'yo' ? 'lo dices tú' : ''
 
-export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar, alSonar, alCompartir, alAvisar }: Props) {
+export function Ficha({ l, c, consultado, mio, soloMio, alRuta, alChivar, alSonar, alCompartir, alAvisar }: Props) {
   const ahora = c.ahora(l.lon)
   const hoy = Math.floor(ahora / 1440)
   const noche = nocheDe(ahora)
@@ -62,8 +61,8 @@ export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar,
   const n = nivel(l)
   const b = cantaCopa(l) ? bebida(l) : null // si solo se sabe la cerveza, va abajo con lo demás
   const { precios } = l
-  const suEntrada = precios.entrada ? null : loNormal(l, ['entrada'], todos)
-  const suCopa = b ? null : copaEstimada(l, c.cobran)
+  const suEntrada = precios.entrada ? null : loNormal(l, ['entrada'], c.conocidos)
+  const suCopa = b ? null : copaEstimada(l, c.conocidos)
   const deLejos = [suEntrada, suCopa].some((s) => s && !s.cerca)
   const norma = normaDe(l.id)
   const falta = !b || !precios.entrada

@@ -157,7 +157,8 @@ export function completa(l: Local, ficha?: Ficha, gente?: Resumen, mio?: Aporte,
     const g = gente?.precios[c]
     const yo = mio?.precios[c]
     let p: Precio | undefined
-    if (g && (g.n >= TESTIGOS || (!guia && creible(l, c, g.p, conocidos)))) p = { rango: [g.p, g.p], origen: 'gente', votos: g.n }
+    const sabe = guia ?? (c === 'copa' ? ficha?.precios?.coctel : undefined) // con el cóctel de una guía ya se sabe a cuánto se bebe
+    if (g && (g.n >= TESTIGOS || (!sabe && creible(l, c, g.p, conocidos)))) p = { rango: [g.p, g.p], origen: 'gente', votos: g.n }
     else if (guia) p = { rango: guia, origen: 'guia' }
     else if (yo !== undefined) p = { rango: [yo, yo], origen: 'yo' }
     if (p) precios[c] = p

@@ -6,11 +6,8 @@ const LEJOS = 1.5
 /** Con esto se hacen bromas, o alguien organiza su noche fiándose: lo tienen que decir TESTIGOS. */
 const DELICADO = ['lgtbi', 'accesible']
 
-function mediana(xs: number[]): number {
-  const o = xs.toSorted((a, b) => a - b)
-  const m = o.length >> 1
-  return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2
-}
+/** Con un número par, la más baja de las dos de en medio: así tres que suben el precio no ganan a tres que no dicen todos lo mismo. */
+const mediana = (xs: number[]) => xs.toSorted((a, b) => a - b)[(xs.length - 1) >> 1]
 
 /**
  * La media de lo que dicen, sin los disparates: ni lo que pasa del techo si no lo dicen varios ni, cuando hay con qué comparar,
@@ -64,7 +61,7 @@ export function resume(local_id: string, de: Aporte[]): Resumen {
   }
   const musica = de.map((a) => a.musica).filter((m) => m.length)
   const dan = de.flatMap((a) => a.horario ?? [])
-  const [horario, abren] = cuenta(dan).find(([, n]) => n * 2 >= dan.length) ?? [null, 0]
+  const [horario, abren] = cuenta(dan).find(([, n]) => n * 2 > dan.length) ?? [null, 0]
   return {
     local_id, precios, musica: suena(musica), oyen: musica.length,
     ofrece: comun(de.map((a) => a.ofrece), (x) => (DELICADO.includes(x) ? Math.max(TESTIGOS, de.length / 4) : 2)), // uno solo puede estar de broma, y tres entre cincuenta también
@@ -74,14 +71,14 @@ export function resume(local_id: string, de: Aporte[]): Resumen {
 
 /**
  * Quita todo lo de quien miente por costumbre: los demás (al menos TESTIGOS en cada sitio, y de acuerdo entre ellos) desmienten
- * sus precios en TESTIGOS sitios o más, en más de los que se los confirman y en uno de cada tres de los suyos. Así tampoco cuela
- * donde aún no ha opinado nadie más, y tres compinchados no echan a quien ha contado muchos.
+ * sus precios en TESTIGOS sitios o más, y en más de los que se los confirman. Así tampoco cuela donde aún no ha opinado nadie más.
+ * Si quienes le desmienten son solo TESTIGOS, además tiene que ser en uno de cada tres de los suyos: tres compinchados no echan a quien ha contado muchos.
  */
 export function deFiar<A extends Aporte & { usuario: string }>(todos: A[]): A[] {
-  const fama = new Map<string, { bien: number; mal: number; sitios: number }>()
+  const fama = new Map<string, { bien: number; mal: number; sitios: number; acusan: Set<string> }>()
   for (const de of porLocal(todos).values()) {
     for (const a of de) {
-      const f = fama.get(a.usuario) ?? { bien: 0, mal: 0, sitios: 0 }
+      const f = fama.get(a.usuario) ?? { bien: 0, mal: 0, sitios: 0, acusan: new Set() }
       f.sitios++
       fama.set(a.usuario, f)
       const cuadra = CONCEPTOS.flatMap((k) => {
@@ -92,8 +89,13 @@ export function deFiar<A extends Aporte & { usuario: string }>(todos: A[]): A[] 
         const pega = (x: number) => x <= normal * 2 && x >= normal / 2
         return otros.filter(pega).length * 4 >= otros.length * 3 ? pega(suyo) : []
       })
-      if (cuadra.length) f[cuadra.every(Boolean) ? 'bien' : 'mal']++
+      if (!cuadra.length) continue
+      if (cuadra.every(Boolean)) f.bien++
+      else {
+        f.mal++
+        for (const b of de) if (b !== a) f.acusan.add(b.usuario)
+      }
     }
   }
-  return todos.filter(({ usuario }) => { const f = fama.get(usuario)!; return f.mal < TESTIGOS || f.mal <= f.bien || f.mal * 3 < f.sitios })
+  return todos.filter(({ usuario }) => { const f = fama.get(usuario)!; return f.mal < TESTIGOS || f.mal <= f.bien || (f.mal * 3 < f.sitios && f.acusan.size <= TESTIGOS) })
 }

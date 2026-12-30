@@ -16,7 +16,7 @@ export interface Contexto {
   yo: Punto | null
   favoritos: Set<string>
   /** Los que cantan el precio de la copa: con ellos se estima la de los demás. */
-  cobran: Local[]
+  conocidos: Local[]
   abre: (id: string) => void
 }
 
@@ -47,7 +47,7 @@ export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactN
         <span className={`precios nivel${n}`}>
           <span><small>Entrada</small>{l.precios.entrada ? <Tique p={l.precios.entrada} /> : <span className="mudo">{SIN_ENTRADA}</span>}</span>
           {b && <span><small>{b.concepto === 'copa' ? 'Copa' : b.concepto === 'coctel' ? 'Cóctel' : 'Cerveza'}</small><b>{euros(b.precio.rango)}</b></span>}
-          {!cantaCopa(l) && <span><small>{l.tipo === 'cocteleria' ? 'Cóctel' : 'Copa'}</small><span className="mudo">unos {copaEstimada(l, c.cobran).precio} €</span></span>}
+          {!cantaCopa(l) && <span><small>{l.tipo === 'cocteleria' ? 'Cóctel' : 'Copa'}</small><span className="mudo">unos {copaEstimada(l, c.conocidos).precio} €</span></span>}
         </span>
       </button>
       {extra}

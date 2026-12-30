@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { leePrecio } from '../componentes/Chivato'
 import { completa } from './datos'
 import { enlaceMaps, entradas } from './enlaces'
-import { cuantos, erratas, nombreZonas, norma, parecido, pasa, porCerca, SIN_FILTROS } from './filtros'
+import { casi, cuantos, erratas, nombreZonas, norma, parecido, pasa, porCerca, SIN_FILTROS } from './filtros'
 import { dicho } from './frases'
 import { aplica, comoCambios, NADA } from './misdatos'
 import { clavePlaca, leePlaca } from './placa'
 import type { Placa } from './placa'
-import { bebida, copaEstimada, corto, daEjemplo, euros, gasto, loNormal, nivel } from './precio'
+import { bebida, copaEstimada, corto, euros, gasto, gastoEstimado, loNormal, nivel } from './precio'
 import { enlaceRuta, largo, minutosAPie, ordenaCerca } from './ruta'
 import type { Aporte, Cambio, Local, Resumen } from './tipos'
 import { CENTRO, vistaInicial } from './vista'
@@ -45,10 +45,15 @@ describe('precios', () => {
     expect(copaEstimada(local(), [a(-3.7, 10), a(-3.701, 13)])).toEqual({ precio: 12, cerca: true })
     expect(copaEstimada(local(), [a(-3.7, 20), a(-3.7, 20, { tipo: 'pub' }), a(2.1, 20)])).toEqual({ precio: 11, cerca: false }) // uno solo no basta
   })
-  it('de ejemplo solo valen las guías y lo que dicen los suficientes', () => {
-    const de = (origen: 'gente' | 'yo', votos?: number) => local({ precios: { copa: { rango: [9, 9], origen, votos } } })
-    expect([local({ precios: { coctel: guia(12) } }), de('gente', 3), de('gente', 2), de('yo'), local({ precios: { cerveza: guia(3) } }), local()].map(daEjemplo))
-      .toEqual([true, true, false, false, false, false])
+  it('para estimar mandan los más cercanos, estén en el orden que estén, y a más de 20 km no cuenta nadie', () => {
+    const a = (lon: number, copa: number) => local({ lon, precios: { copa: guia(copa) } })
+    expect(copaEstimada(local(), [...Array(5).fill(a(-3.8, 30)), ...Array(5).fill(a(-3.7, 10))])).toEqual({ precio: 10, cerca: true })
+    expect(copaEstimada(local(), [a(-3.95, 30), a(-3.95, 30), local({ precios: { cerveza: guia(3) } })])).toEqual({ precio: 11, cerca: false })
+  })
+  it('para ordenar por barato, lo que no consta es gratis o estimado', () => {
+    const conocidos = [guia(12), guia(12)].map((copa) => local({ precios: { copa } }))
+    const sale = (precios: Local['precios'], incluye?: number) => gastoEstimado(local({ precios, incluye }), conocidos)
+    expect([sale({}), sale({ entrada: guia(20) }), sale({ copa: guia(9) }), sale({ entrada: guia(20) }, 1), sale({ cerveza: guia(3) }), sale({ entrada: guia(0), copa: guia(7) })]).toEqual([12, 32, 9, 20, 3, 7])
   })
   it('el nivel sale de la copa y, si no hay, de lo que se sepa', () => {
     expect(nivel(local())).toBe(0)
@@ -121,8 +126,8 @@ describe('de dónde sale cada dato', () => {
   it('el precio que solo dice uno tiene que parecerse a los de alrededor', () => {
     const conocidos = [8, 9, 10, 11, 12].map((v) => local({ precios: { copa: guia(v, v), entrada: guia(v, v) } }))
     const dice = (copa: number, n = 1, entrada = 10) => completa(local(), undefined, { ...gente(1), precios: { copa: { p: copa, n }, entrada: { p: entrada, n } } }, undefined, conocidos).precios
-    expect(dice(20).copa?.rango).toEqual([20, 20]) // el doble de lo que suelen cobrar
-    expect(dice(21).copa).toBeUndefined()
+    expect(dice(15).copa?.rango).toEqual([15, 15]) // vez y media lo que suelen cobrar
+    expect(dice(16).copa).toBeUndefined()
     expect(dice(23).copa).toBeUndefined()
     expect(dice(23, 2).copa).toBeUndefined()
     expect(dice(23, 3).copa?.votos).toBe(3)
@@ -131,8 +136,11 @@ describe('de dónde sale cada dato', () => {
     expect(dice(10, 1, 40).entrada).toBeUndefined()
     // Sin nada cerca con qué comparar, tampoco cuela cualquier cosa
     const solo = (precios: Resumen['precios']) => Object.keys(completa(local({ tipo: 'pub' }), undefined, { ...gente(1), precios }).precios)
-    expect(solo({ copa: { p: 16, n: 1 }, entrada: { p: 30, n: 1 }, botella: { p: 200, n: 1 }, agua: { p: 2, n: 1 } })).toEqual(['entrada', 'copa', 'agua', 'botella'])
+    expect(solo({ copa: { p: 12, n: 1 }, entrada: { p: 30, n: 1 }, botella: { p: 200, n: 1 }, agua: { p: 2, n: 1 } })).toEqual(['entrada', 'copa', 'agua', 'botella'])
     expect(solo({ copa: { p: 29.99, n: 1 }, coctel: { p: 29.99, n: 2 }, entrada: { p: 99.99, n: 1 }, botella: { p: 999, n: 1 }, agua: { p: 0.5, n: 1 } })).toEqual([])
+    // Con el cóctel de una guía ya se sabe a cuánto se bebe: uno solo no le planta una copa delante
+    const chicote = (n: number) => Object.keys(completa(local({ tipo: 'pub' }), { precios: { coctel: [10, 14] }, fuentes: [] }, { ...gente(1), precios: { copa: { p: 11, n } } }).precios)
+    expect([chicote(1), chicote(3)]).toEqual([['coctel'], ['copa', 'coctel']])
   })
   it('sin nada nuevo devuelve el mismo objeto', () => {
     const l = local()
@@ -166,6 +174,10 @@ describe('filtros', () => {
   })
   it('si se piden precios seguros, no vale lo que no se sabe', () => {
     expect(con({ conPrecio: true }, local())).toBe(false)
+    const soloCaña = local({ precios: { cerveza: guia(3) } })
+    expect([con({ conPrecio: true }, soloCaña), con({ conPrecio: true, copaMax: 20 }, soloCaña)]).toEqual([false, false]) // la caña no dice ni la entrada ni la copa
+    const soloCoctel = local({ precios: { coctel: guia(15) } })
+    expect([con({ copaMax: 12 }, soloCoctel), con({ copaMax: 15 }, soloCoctel)]).toEqual([false, true])
     const soloCopa = local({ precios: { copa: guia(8) } })
     expect(con({ conPrecio: true }, soloCopa)).toBe(true)
     expect(con({ conPrecio: true, copaMax: 8 }, soloCopa)).toBe(true)
@@ -203,6 +215,7 @@ describe('filtros', () => {
     expect(erratas('Teatro Kapital', 'kapitol')).toBe(1)
     expect(erratas('El Penta', 'penta')).toBe(0)
     expect(erratas('El Penta', 'zzqqxx')).toBeGreaterThan(3)
+    expect([casi('Torrejón de Ardoz', 'torejon'), casi('Móstoles', 'mostolez'), casi('Sol', 'sal'), casi('Getafe', 'zzqqxx')]).toEqual([true, true, false, false])
   })
   it('lo de aquí va antes que lo de otra provincia aunque se llame igual que lo buscado', () => {
     const de = (p: number, m: number) => ({ p, m })

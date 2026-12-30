@@ -124,8 +124,11 @@ export function almacenD1(bd: D1): Almacen {
     async ultimosAportes(cuantos) {
       const { results } = await di(
         // shortcut: los recorre todos para poner delante los avisados, guarda la cuenta cuando pasen de unos 50.000
-        `SELECT a.local_id, a.precios, a.musica, a.ofrece, a.horario, a.cambiado, a.usuario, u.alias, ${AVISOS} AS avisos
-         FROM aportes AS a JOIN usuarios AS u ON u.id = a.usuario WHERE u.vetado = 0 ORDER BY avisos DESC, a.cambiado DESC LIMIT ?1`, cuantos)
+        // Los de un sitio avisado salen juntos: «dar por bueno» vale para todos los de ese sitio y hay que verlos
+        `SELECT local_id, precios, musica, ofrece, horario, cambiado, usuario, alias, avisos FROM (
+           SELECT *, max(avisos) OVER (PARTITION BY local_id) AS peor FROM (
+             SELECT a.*, u.alias, ${AVISOS} AS avisos FROM aportes AS a JOIN usuarios AS u ON u.id = a.usuario WHERE u.vetado = 0))
+         ORDER BY peor DESC, iif(peor, local_id, ''), avisos DESC, cambiado DESC LIMIT ?1`, cuantos)
         .all<FilaAporte & Pick<AporteAjeno, 'usuario' | 'alias' | 'cambiado' | 'avisos'>>()
       return results.map((f) => ({ ...deFila(f), usuario: f.usuario, alias: f.alias, cambiado: f.cambiado, avisos: f.avisos }))
     },
