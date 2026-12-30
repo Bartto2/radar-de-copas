@@ -11,8 +11,8 @@ export const TECHO: Record<Concepto, number> = {
 export const TESTIGOS = 3
 
 export const MUSICAS = [
-  'reguetón', 'comercial', 'house', 'techno', 'electrónica', 'latina', 'pop', 'rock', 'indie', 'hip hop',
-  '80s-90s', 'funk y soul', 'jazz y blues', 'flamenco', 'reggae',
+  'electrónica', 'reguetón', 'urbano y trap', 'comercial', 'pop', 'latina', 'rock', 'rock and roll', 'metal y punk', 'indie',
+  'hip hop', '80s-90s', 'funk y soul', 'jazz y blues', 'española', 'flamenco', 'reggae', 'experimental',
 ] as const
 
 export const OFERTAS = [
@@ -33,11 +33,15 @@ export interface Aporte {
 export interface Resumen {
   local_id: string
   precios: Partial<Record<Concepto, { p: number; n: number }>>
+  /** Lo que más repiten, hasta MAX_SUENA. */
   musica: string[]
+  /** Cuántos han dicho qué suena. */
+  oyen: number
   ofrece: string[]
   horario: string | null
   n: number
 }
+export const MAX_SUENA = 4
 
 /** Un chivatazo con su autor. Solo los ve un admin. */
 export interface AporteAjeno extends Aporte {

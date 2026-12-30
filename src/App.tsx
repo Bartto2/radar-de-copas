@@ -22,7 +22,7 @@ import { usePorProvincia, useTodo } from './lib/carga'
 import type { Todo } from './lib/carga'
 import { codigoDe, completa, provinciaDe, TODAS } from './lib/datos'
 import { cuantos, erratas, nombreZonas, norma, parecido, pasa, porCerca, SIN_FILTROS } from './lib/filtros'
-import { CARGA, etiqueta, fraseBarrio, fraseEstado, PECADO, PERDON, VACIO } from './lib/frases'
+import { CARGA, etiqueta, fraseBarrio, fraseEstado, PECADO, PERDON, TAMBIEN, VACIO } from './lib/frases'
 import { estado, nocheDe, podria } from './lib/horario'
 import { bajaGente } from './lib/nube'
 import { comparte, useAhora, useCamino, useMedia } from './lib/pantalla'
@@ -87,7 +87,7 @@ const CHIVATAZO = {
 }
 
 type Orden = 'fama' | 'barato' | 'cerca'
-type Dialogo = 'filtros' | Parte | 'chivato' | 'a-la-ruta' | 'nueva-ruta' | 'renombra' | null
+type Dialogo = 'filtros' | Parte | 'chivato' | 'chivato-musica' | 'a-la-ruta' | 'nueva-ruta' | 'renombra' | null
 
 /** Ids de los que cumplen algo. Mientras no cambie ninguno es el mismo conjunto: así no se repinta el mapa cada minuto. */
 function useConjunto(locales: Local[], cumple: (l: Local) => boolean): Set<string> {
@@ -205,7 +205,7 @@ function Noche({ todo }: { todo: Todo }) {
     // Con los dedos torpes de las tantas: se perdona una letra cada cuatro o cinco
     if (!suyos.length && !barrios.length && !ciudades.length && q.length > 3) suyos = garitos((t) => +(erratas(t, q) <= (q.length > 7 ? 2 : 1)))
     return {
-      musica: q.length > 2 ? MUSICAS.filter((m) => parecido(m, q) > 1) : [],
+      musica: q.length > 2 ? MUSICAS.filter((m) => parecido(`${m} ${TAMBIEN[m] ?? ''}`, q) > 1) : [],
       ofrece: q.length > 2 ? OFERTAS.filter((o) => parecido(o, q) > 1) : [],
       sitios: [
         ...barrios.map(({ x, p }) => ({ p, i: x.i, barrio: true, nombre: x.nombre, de: lugares.ciudades[x.ciudad].nombre })),
@@ -375,7 +375,7 @@ function Noche({ todo }: { todo: Todo }) {
 
   // Antes de chivarse hay que saber si hay cuentas
   const { yo: cuenta, accesos, mira } = u
-  useEffect(() => { if (dialogo === 'chivato' && !cuenta && !accesos) mira().catch(() => {}) }, [dialogo, cuenta, accesos, mira])
+  useEffect(() => { if (dialogo?.startsWith('chivato') && !cuenta && !accesos) mira().catch(() => {}) }, [dialogo, cuenta, accesos, mira])
 
   const c: Contexto = { lugares, ahora, yo, favoritos: misFavoritos, abre }
   const buscando = pestana === '' && !elegido && hallado
@@ -399,7 +399,7 @@ function Noche({ todo }: { todo: Todo }) {
     cuerpo = (
       <Ficha
         key={elegido.id} l={elegido} c={c} consultado={espana?.consultado} todos={locales} mio={aportes.find((a) => a.local_id === elegido.id)} soloMio={!u.yo}
-        alPecar={() => peca(elegido)} alRuta={() => setDialogo(rutas.length ? 'a-la-ruta' : 'nueva-ruta')} alChivar={() => setDialogo('chivato')}
+        alPecar={() => peca(elegido)} alRuta={() => setDialogo(rutas.length ? 'a-la-ruta' : 'nueva-ruta')} alChivar={() => setDialogo('chivato')} alSonar={() => setDialogo('chivato-musica')}
         alCompartir={() => pasalo(elegido.nombre, `Te espero en ${elegido.nombre}. Si no vienes, lo entenderé. Mentira.`, `/g/${elegido.id}`)}
       />
     )
@@ -626,9 +626,9 @@ function Noche({ todo }: { todo: Todo }) {
           alVer={() => { setDialogo(null); ir('/'); setAltura('media'); if (filtros.zonas.length) encuadraZonas() }}
         />
       )}
-      {dialogo === 'chivato' && elegido && (
+      {dialogo?.startsWith('chivato') && elegido && (
         <Chivato
-          l={elegido} mio={aportes.find((a) => a.local_id === elegido.id)} va={va} alCerrar={() => setDialogo(null)}
+          l={elegido} primeroMusica={dialogo === 'chivato-musica'} mio={aportes.find((a) => a.local_id === elegido.id)} va={va} alCerrar={() => setDialogo(null)}
           alGuardar={(aporte) => { u.cambia({ que: 'aporte', aporte }); setDialogo(null); avisa(CHIVATAZO[va]) }}
           alBorrar={() => { u.cambia({ que: 'borra-aporte', id: elegido.id }); setDialogo(null); avisa('Aquí nadie ha dicho nada.') }}
         />

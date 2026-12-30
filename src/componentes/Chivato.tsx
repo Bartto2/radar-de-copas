@@ -15,8 +15,10 @@ export function leePrecio(t: string): number | undefined | null {
   return Number.isFinite(v) && v >= 0 && v <= PRECIO_MAX ? Math.round(v * 100) / 100 : null
 }
 
-export function Chivato({ l, mio, va, alGuardar, alBorrar, alCerrar }: {
+export function Chivato({ l, primeroMusica, mio, va, alGuardar, alBorrar, alCerrar }: {
   l: Local
+  /** Viene de tocar «¿Qué suena?»: eso va lo primero. */
+  primeroMusica: boolean
   mio: Aporte | undefined
   /** Dónde acaba lo que se cuente: publicado, en el móvil hasta que entre en su cuenta o solo en el móvil. */
   va: 'publico' | 'espera' | 'movil'
@@ -59,6 +61,16 @@ export function Chivato({ l, mio, va, alGuardar, alBorrar, alCerrar }: {
     </label>
   )
 
+  const musicaYDemas = (
+    <>
+      <h3>¿Qué suele sonar?</h3>
+      <p className="nota">Lo de casi siempre, no lo de una noche suelta. El techno, el house y el hardcore van en Electrónica.</p>
+      <Opciones todas={MUSICAS} puestas={musica} alCambiar={setMusica} />
+      <h3>¿Qué tiene?</h3>
+      <Opciones todas={OFERTAS} puestas={ofrece} alCambiar={setOfrece} />
+    </>
+  )
+
   return (
     <Ventana
       titulo={`Chívate de ${l.nombre}`} alCerrar={alCerrar}
@@ -73,6 +85,7 @@ export function Chivato({ l, mio, va, alGuardar, alBorrar, alCerrar }: {
           : va === 'espera' ? 'Se queda en tu móvil hasta que entres en tu cuenta; entonces se publica, sin tu nombre.'
           : 'De momento se queda en tu móvil: las cuentas aún no están abiertas.'} Rellena solo lo que sepas.
       </p>
+      {primeroMusica && <>{musicaYDemas}<h3>¿Cuánto cobran?</h3></>}
       <div className="precios-campos">{PRIMEROS.map(campo)}</div>
       <details open={CONCEPTOS.some((k) => !PRIMEROS.includes(k) && precios[k])}>
         <summary>Más cosas que cobran</summary>
@@ -89,10 +102,7 @@ export function Chivato({ l, mio, va, alGuardar, alBorrar, alCerrar }: {
         <label>De <input type="time" value={abre} onChange={(e) => setAbre(e.target.value)} /></label>
         <label>a <input type="time" value={cierra} onChange={(e) => setCierra(e.target.value)} /></label>
       </div>
-      <h3>¿Qué suena?</h3>
-      <Opciones todas={MUSICAS} puestas={musica} alCambiar={setMusica} />
-      <h3>¿Qué tiene?</h3>
-      <Opciones todas={OFERTAS} puestas={ofrece} alCambiar={setOfrece} />
+      {!primeroMusica && musicaYDemas}
     </Ventana>
   )
 }

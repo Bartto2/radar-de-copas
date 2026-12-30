@@ -123,9 +123,9 @@ const pruebas = {
     await v.getByRole('button', { name: 'Cerrar' }).click()
     await chip('Discotecas').waitFor()
     await chip('Música').click()
-    await v.getByRole('button', { name: 'Techno', exact: true }).click()
-    const techno = await baja(discotecas)
-    assert(techno > 0)
+    await v.getByRole('button', { name: 'Electrónica', exact: true }).click()
+    const electronica = await baja(discotecas)
+    assert(electronica > 0)
     await v.getByRole('button', { name: 'Cerrar' }).click()
 
     await p.getByRole('button', { name: 'Filtros: 2 puestos' }).click()
@@ -373,11 +373,12 @@ const pruebas = {
     await v.getByRole('button', { name: 'Soltarlo todo' }).click()
     await v.getByText('Al horario le falta algo').waitFor()
     await v.getByLabel('a', { exact: true }).fill('06:00')
-    await v.getByRole('button', { name: 'Techno', exact: true }).click()
+    await v.getByRole('button', { name: 'Electrónica', exact: true }).click()
     await v.getByRole('button', { name: 'Soltarlo todo' }).click()
     await p.getByText('Guardado, pero solo lo ves tú.').waitFor() // sin cuenta no se publica
     assert.match(await p.locator('.cuenta').innerText(), /9,5 €\s+lo dices tú/)
     await p.getByText('Tú has dicho: Copa 9,5 €').waitFor()
+    assert.match(await p.locator('.ficha').innerText(), /Lo que suele sonar\s+Electrónica\s+Lo dices tú\./i)
     await p.getByText('De momento solo lo ves tú, en este móvil.').waitFor()
     assert.match(await p.locator('.estado').innerText(), /^Abierto · cierra a las 06:00/) // la noche del viernes
     await p.getByRole('button', { name: 'Yo', exact: true }).click()
@@ -388,6 +389,23 @@ const pruebas = {
     assert.equal(await p.getByRole('textbox', { name: 'Copa' }).inputValue(), '9,5')
     await p.getByRole('button', { name: 'Retirarlo' }).click()
     assert.match(await p.locator('.cuenta').innerText(), /Copa\s+Próximamente/)
+  },
+
+  async 'quien sabe lo que suena lo dice, y en el buscador el techno es electrónica'({ abre }) {
+    const p = await abre()
+    await busca(p, 'malaba club', /Malaba Club/)
+    await p.locator('.asa').click()
+    await p.getByRole('button', { name: '¿Qué suena? Dilo tú' }).click()
+    const v = p.getByRole('dialog')
+    assert.equal(await v.locator('h3').first().innerText(), '¿Qué suele sonar?', 'la música va lo primero')
+    await v.getByRole('button', { name: 'Rock and roll' }).click()
+    await v.getByRole('button', { name: 'Experimental' }).click()
+    await v.getByRole('button', { name: 'Soltarlo todo' }).click()
+    await p.locator('.etiquetas', { hasText: 'Rock and roll' }).getByText('Experimental').waitFor()
+    assert.equal(await p.getByRole('button', { name: /Dilo tú/ }).count(), 0)
+    await p.getByRole('button', { name: 'Cerrar la ficha' }).click()
+    await p.getByRole('searchbox').first().fill('techno')
+    await p.locator('.sitios button', { hasText: 'Electrónica' }).waitFor()
   },
 
   async 'el botón atrás vuelve a donde estaba'({ abre }) {
@@ -700,11 +718,12 @@ const pruebas = {
     const p = await abre('', { quien: 'jefa' })
     await busca(p, 'gruta77', /Gruta77/)
     await p.locator('.cuenta', { hasText: '10,5 €' }).getByText('lo dicen 2 personas').waitFor() // los 900 € del gamberro no cuentan
+    await p.locator('.ficha').getByText('Lo dicen 3 personas. Si esa noche hay otra fiesta, puede cambiar.').waitFor()
     await entra(p)
     await api.sql("UPDATE usuarios SET rol = 'admin' WHERE id = (SELECT usuario FROM identidades WHERE sujeto = 'jefa')")
     await p.reload()
     await p.getByText('Moderar chivatazos').waitFor()
-    await p.getByText('Copa 900 € — Gamberro').waitFor()
+    await p.getByText('Copa 900 € · metal y punk — Gamberro').waitFor()
     await p.locator('.moderar', { hasText: 'Gamberro' }).getByRole('button', { name: 'Retirar este chivatazo' }).click()
     await p.getByText('Chivatazo retirado.').waitFor()
     assert.equal((await api.sql('SELECT * FROM aportes WHERE usuario = (SELECT id FROM usuarios WHERE alias = \'Gamberro\')')).length, 0)
@@ -798,7 +817,7 @@ const api = await arranca({ puerto: 5302, web: outDir })
 const gruta = JSON.parse(readFileSync(join(outDir, 'datos/28.json'))).locales.find((l) => l[1] === 'Gruta77')[0]
 for (const [i, [alias, copa]] of [['Uno', 10], ['Otro', 11], ['Gamberro', 900]].entries()) {
   await api.sql(`INSERT INTO usuarios (id, alias, creado) VALUES ('aaaaaaaa-0000-4000-8000-00000000000${i}', '${alias}', 0)`)
-  await api.sql(`INSERT INTO aportes VALUES ('aaaaaaaa-0000-4000-8000-00000000000${i}', '${gruta}', '{"copa":${copa}}', '[]', '[]', NULL, ${Date.now()})`)
+  await api.sql(`INSERT INTO aportes VALUES ('aaaaaaaa-0000-4000-8000-00000000000${i}', '${gruta}', '{"copa":${copa}}', '["metal y punk"]', '[]', NULL, ${Date.now()})`)
 }
 const navegador = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 let mal = 0

@@ -49,6 +49,9 @@ export interface Local {
   /** Lleva poco en el mapa. */
   nuevo?: boolean
   musica: string[]
+  origenMusica?: Origen
+  /** Cuántos han dicho qué suena, cuando manda la gente. */
+  oyen?: number
   ofrece: string[]
   aviso?: string
   taquilla?: string

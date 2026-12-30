@@ -25,7 +25,7 @@
    "musica": [
     "reguetón",
     "comercial",
-    "house"
+    "electrónica"
    ],
    "ofrece": [
     "reservados"
@@ -229,12 +229,17 @@
    },
    "incluye": 2,
    "horario": "We-Sa 24:00-29:30",
+   "musica": [
+    "comercial",
+    "electrónica"
+   ],
    "ofrece": [
     "reservados"
    ],
    "fuentes": [
     "https://bynovanightlife.com/en/nightclubs-madrid/gabana/",
-    "https://www.timeout.es/madrid/es/noticias/la-mitica-y-exclusiva-discoteca-gabana-reabre-sus-puertas-010324"
+    "https://www.timeout.es/madrid/es/noticias/la-mitica-y-exclusiva-discoteca-gabana-reabre-sus-puertas-010324",
+    "https://www.hola.com/guias/madrid/20260307885755/discotecas-mas-exclusivas-de-madrid/"
    ]
   },
   {
@@ -281,12 +286,16 @@
    },
    "incluye": 1,
    "horario": "Su-Th 23:30-05:30; Fr,Sa 22:00-06:00",
+   "musica": [
+    "española"
+   ],
    "ofrece": [
     "piano"
    ],
    "fuentes": [
     "https://www.timeout.es/madrid/es/bares-y-pubs/toni2",
-    "https://www.guiadelocio.com/madrid/tarde-y-noche/madrid/toni-2"
+    "https://www.guiadelocio.com/madrid/tarde-y-noche/madrid/toni-2",
+    "https://madridsecreto.co/en/live-music-bars-madrid/"
    ]
   },
   {
@@ -355,7 +364,7 @@
    "horario": "Mo-Su 23:45-06:00",
    "musica": [
     "reguetón",
-    "house"
+    "electrónica"
    ],
    "ofrece": [
     "reservados"
@@ -401,6 +410,12 @@
     ]
    },
    "horario": "We,Th,Su 21:00-05:30; Fr,Sa 21:00-06:00",
+   "musica": [
+    "indie",
+    "pop",
+    "rock",
+    "electrónica"
+   ],
    "ofrece": [
     "conciertos",
     "dj",
@@ -409,7 +424,8 @@
    "taquilla": "https://www.maravillasclub.com/",
    "fuentes": [
     "https://www.maravillasclub.com/",
-    "https://montatuplan.com/local/maravillas-club"
+    "https://montatuplan.com/local/maravillas-club",
+    "https://www.esmadrid.com/noche/maravillas-club"
    ]
   },
   {
@@ -448,6 +464,10 @@
     ]
    },
    "horario": "Tu-Th 21:30-05:00; Fr,Sa 21:30-06:00",
+   "musica": [
+    "rock",
+    "jazz y blues"
+   ],
    "ofrece": [
     "conciertos",
     "dj"
@@ -455,7 +475,8 @@
    "aviso": "Entrada gratis si llegas antes de la 1:00.",
    "fuentes": [
     "https://www.todobares.com/bar/sala-honky-tonk-bar-madrid/",
-    "https://www.salir.com/honky-tonk-bar-madrid-neg-128382.html"
+    "https://www.salir.com/honky-tonk-bar-madrid-neg-128382.html",
+    "https://www.esmadrid.com/noche/honky-tonk"
    ]
   },
   {
@@ -489,18 +510,23 @@
    },
    "incluye": 1,
    "horario": "Sa 23:30-06:00",
+   "musica": [
+    "electrónica"
+   ],
    "ofrece": [
     "lgtbi",
     "dj"
    ],
    "fuentes": [
     "https://www.guiadelocio.com/madrid/tarde-y-noche/madrid/kluster",
-    "https://www.travelgay.com/venue/kluster"
+    "https://www.travelgay.com/venue/kluster",
+    "https://de.ra.co/events/2186011"
    ]
   },
   {
-   "busca": "^delirio dance club$",
+   "busca": "^dlro live$",
    "cp": "28004",
+   "duplica": "^delirio dance club$",
    "precios": {
     "entrada": [
      10,
@@ -508,11 +534,17 @@
     ]
    },
    "incluye": 1,
+   "musica": [
+    "pop",
+    "comercial"
+   ],
    "ofrece": [
     "lgtbi"
    ],
    "fuentes": [
-    "https://thegaypassport.com/explore/madrid-gay-clubs/"
+    "https://thegaypassport.com/explore/madrid-gay-clubs/",
+    "https://www.timeout.com/madrid/clubs/delirio",
+    "https://www.esmadrid.com/node/68173"
    ]
   },
   {
@@ -555,12 +587,19 @@
     ]
    },
    "horario": "Su-Th 18:30-02:00; Fr,Sa 18:30-05:30",
+   "musica": [
+    "jazz y blues",
+    "funk y soul",
+    "rock",
+    "pop"
+   ],
    "ofrece": [
     "conciertos"
    ],
    "fuentes": [
     "https://conciertomadrid.com/recinto/sala-clamores/",
-    "https://madrid.tengoplan.es/local-de-ocio/pub-discoteca-sala/sala-clamores/"
+    "https://madrid.tengoplan.es/local-de-ocio/pub-discoteca-sala/sala-clamores/",
+    "https://www.timeout.es/madrid/es/musica/clamores"
    ],
    "tipo": "directo"
   },
@@ -607,8 +646,8 @@
   {
    "busca": "^kapital$",
    "cp": "28012",
-   "alias": "Teatro Kapital",
    "duplica": "teatro kapital",
+   "alias": "Teatro Kapital",
    "precios": {
     "entrada": [
      21,
@@ -620,7 +659,7 @@
    "musica": [
     "comercial",
     "reguetón",
-    "house",
+    "electrónica",
     "hip hop"
    ],
    "ofrece": [
@@ -661,8 +700,8 @@
   {
    "busca": "^teatro eslava$",
    "cp": "28013",
-   "alias": "Teatro Eslava (Joy Eslava)",
    "duplica": "joy eslava",
+   "alias": "Teatro Eslava (Joy Eslava)",
    "precios": {
     "entrada": [
      12,
@@ -678,7 +717,7 @@
    "musica": [
     "reguetón",
     "comercial",
-    "house"
+    "electrónica"
    ],
    "ofrece": [
     "reservados"
@@ -724,7 +763,6 @@
     ]
    },
    "musica": [
-    "techno",
     "electrónica"
    ],
    "ofrece": [
@@ -749,8 +787,6 @@
    },
    "horario": "Th 23:59-05:30; Fr,Sa 23:59-06:00",
    "musica": [
-    "house",
-    "techno",
     "electrónica"
    ],
    "ofrece": [
@@ -849,7 +885,7 @@
    "incluye": 1,
    "horario": "Fr,Sa 23:00-06:00",
    "musica": [
-    "house",
+    "electrónica",
     "80s-90s",
     "comercial"
    ],
@@ -909,7 +945,6 @@
    "incluye": 1,
    "horario": "We-Sa 24:00-30:00",
    "musica": [
-    "house",
     "electrónica",
     "reguetón"
    ],
@@ -1062,7 +1097,6 @@
    "horario": "Th 24:30-29:00; Fr,Sa 25:00-30:00",
    "musica": [
     "indie",
-    "techno",
     "electrónica",
     "pop"
    ],
@@ -1119,7 +1153,7 @@
    "horario": "Su-Th 23:00-05:00; Fr,Sa 23:00-06:00",
    "musica": [
     "comercial",
-    "house"
+    "electrónica"
    ],
    "ofrece": [
     "reservados",
@@ -1142,7 +1176,7 @@
    },
    "incluye": 1,
    "musica": [
-    "house",
+    "electrónica",
     "comercial"
    ],
    "ofrece": [
@@ -1200,7 +1234,6 @@
     ]
    },
    "musica": [
-    "house",
     "electrónica"
    ],
    "ofrece": [
@@ -1234,8 +1267,6 @@
     ]
    },
    "musica": [
-    "house",
-    "techno",
     "electrónica"
    ],
    "ofrece": [
@@ -1270,8 +1301,6 @@
     ]
    },
    "musica": [
-    "techno",
-    "house",
     "electrónica"
    ],
    "ofrece": [
@@ -1298,8 +1327,7 @@
    "horario": "Th-Su 23:59-07:00",
    "musica": [
     "reguetón",
-    "house",
-    "techno"
+    "electrónica"
    ],
    "ofrece": [
     "reservados"
@@ -1323,7 +1351,7 @@
    "musica": [
     "reguetón",
     "comercial",
-    "techno"
+    "electrónica"
    ],
    "ofrece": [
     "reservados"
@@ -1363,7 +1391,7 @@
    "musica": [
     "reguetón",
     "latina",
-    "house"
+    "electrónica"
    ],
    "fuentes": [
     "https://valencia-fiesta.es/blog/es/mejores-discotecas-valencia-guia"
@@ -1420,8 +1448,7 @@
    "incluye": 1,
    "horario": "Th-Sa 23:55-06:00",
    "musica": [
-    "techno",
-    "house"
+    "electrónica"
    ],
    "taquilla": "https://xceed.me/es/madrid/venue/mondo-disko",
    "fuentes": [
@@ -1432,8 +1459,8 @@
   {
    "busca": "^lab the ?club$",
    "cp": "28036",
-   "alias": "LAB theClub",
    "duplica": "^lab the ?club$",
+   "alias": "LAB theClub",
    "precios": {
     "entrada": [
      15,
@@ -1442,8 +1469,7 @@
    },
    "horario": "Th-Sa 24:00-30:00",
    "musica": [
-    "techno",
-    "house"
+    "electrónica"
    ],
    "taquilla": "https://xceed.me/es/madrid/venue/lab-theclub",
    "fuentes": [
@@ -1476,8 +1502,12 @@
     ]
    },
    "incluye": 1,
+   "musica": [
+    "electrónica"
+   ],
    "fuentes": [
-    "https://www.discoruta.com/discotecas/chango-madrid/"
+    "https://www.discoruta.com/discotecas/chango-madrid/",
+    "https://www.timeout.es/madrid/es/clubs/chango"
    ]
   },
   {
@@ -1535,16 +1565,23 @@
    },
    "incluye": 1,
    "horario": "We 21:00-26:00; Fr,Sa 24:00-30:00",
+   "aviso": "La guía oficial de Madrid dice que en su sitio está ahora MyMo Madrid.",
    "fuentes": [
-    "https://www.discoruta.com/discotecas/vanity-madrid/"
+    "https://www.discoruta.com/discotecas/vanity-madrid/",
+    "https://www.esmadrid.com/noche/mymo-madrid"
    ]
   },
   {
    "busca": "^cool madrid$",
    "cp": "28013",
    "horario": "Th-Sa 24:00-30:00",
+   "musica": [
+    "electrónica",
+    "comercial"
+   ],
    "fuentes": [
-    "https://xceed.me/madrid/club/sala-cool"
+    "https://xceed.me/madrid/club/sala-cool",
+    "https://www.taquilla.com/madrid/sala-cool-madrid"
    ]
   },
   {
@@ -1711,9 +1748,7 @@
     ]
    },
    "musica": [
-    "electrónica",
-    "house",
-    "techno"
+    "electrónica"
    ],
    "aviso": "Con un dj de los gordos, la entrada llega a 60 €.",
    "fuentes": [
@@ -1747,8 +1782,14 @@
     ]
    },
    "horario": "Fr,Sa 24:00-30:00",
+   "musica": [
+    "hip hop",
+    "reguetón",
+    "comercial"
+   ],
    "fuentes": [
-    "https://www.discoruta.com/discotecas/otto-zutz-club/"
+    "https://www.discoruta.com/discotecas/otto-zutz-club/",
+    "https://xceed.me/es/barcelona/venue/otto-zutz"
    ]
   },
   {
@@ -1761,8 +1802,13 @@
     ]
    },
    "horario": "We,Th 24:30-29:00; Fr,Sa 24:30-30:00",
+   "musica": [
+    "pop",
+    "comercial"
+   ],
    "fuentes": [
-    "https://www.discoruta.com/discotecas/costa-breve/"
+    "https://www.discoruta.com/discotecas/costa-breve/",
+    "https://xceed.me/es/barcelona/venue/costa-breve"
    ]
   },
   {
@@ -1789,9 +1835,15 @@
     ]
    },
    "incluye": 1,
+   "musica": [
+    "reguetón",
+    "latina",
+    "80s-90s"
+   ],
    "aviso": "Es el precio de salida: según la noche y la hora, sube.",
    "fuentes": [
-    "https://www.discoruta.com/discotecas/la-fira-casanova-barcelona/"
+    "https://www.discoruta.com/discotecas/la-fira-casanova-barcelona/",
+    "https://www.salir.com/la-fira-casanova-barcelona-neg-143038.html"
    ]
   },
   {
@@ -1812,9 +1864,14 @@
     ]
    },
    "horario": "We 23:45-29:30; Th 24:00-29:00; Fr,Sa 23:45-30:00",
+   "musica": [
+    "electrónica",
+    "comercial"
+   ],
    "fuentes": [
     "https://www.discoruta.com/discotecas/sutton-barcelona/",
-    "https://bonjourbarcelone.fr/en/sutton-barcelona"
+    "https://bonjourbarcelone.fr/en/sutton-barcelona",
+    "https://xceed.me/es/barcelona/venue/sutton-barcelona"
    ]
   },
   {
@@ -1828,6 +1885,11 @@
    },
    "incluye": 1,
    "horario": "We-Sa 24:30-29:00",
+   "musica": [
+    "reguetón",
+    "electrónica",
+    "comercial"
+   ],
    "fuentes": [
     "https://www.timeout.es/barcelona/es/musica/bling-bling"
    ]
@@ -1835,8 +1897,8 @@
   {
    "busca": "^input high fidelity",
    "cp": "08038",
-   "alias": "INPUT High Fidelity Dance Club",
    "duplica": "^input high fidelity",
+   "alias": "INPUT High Fidelity Dance Club",
    "precios": {
     "entrada": [
      15,
@@ -1844,8 +1906,7 @@
     ]
    },
    "musica": [
-    "techno",
-    "house"
+    "electrónica"
    ],
    "fuentes": [
     "https://xceed.me/blog/es/13-de-las-mejores-discotecas-en-barcelona-y-el-porque-de-ir-a-todas-este-verano/"
@@ -1861,7 +1922,6 @@
     ]
    },
    "musica": [
-    "techno",
     "electrónica"
    ],
    "fuentes": [
@@ -2006,8 +2066,12 @@
      25
     ]
    },
+   "musica": [
+    "electrónica"
+   ],
    "fuentes": [
-    "https://www.discoruta.com/discotecas/penelope-alicante/"
+    "https://www.discoruta.com/discotecas/penelope-alicante/",
+    "https://www.barcelo.com/guia-turismo/es/espana/benidorm/que-ver/fiesta-en-benidorm/"
    ]
   },
   {
@@ -2123,12 +2187,18 @@
     ]
    },
    "incluye": 1,
+   "musica": [
+    "comercial",
+    "reguetón",
+    "latina"
+   ],
    "ofrece": [
     "varias salas"
    ],
    "fuentes": [
     "https://www.discoruta.com/discotecas/mae-west-granada/",
-    "https://www.barcelo.com/guia-turismo/es/espana/granada/que-ver/nightlife/"
+    "https://www.barcelo.com/guia-turismo/es/espana/granada/que-ver/nightlife/",
+    "https://erasmusu.com/en/erasmus-granada/erasmus-party/mae-west-20213"
    ]
   },
   {
@@ -2172,11 +2242,15 @@
     ]
    },
    "incluye": 1,
+   "horario": "Fr,Sa 23:59-31:00",
+   "musica": [
+    "comercial"
+   ],
    "fuentes": [
     "https://www.discoruta.com/discotecas/occo-sevilla/",
-    "https://www.fiestashoy.com/discotecas/discoteca-pool-occo-sevilla"
-   ],
-   "horario": "Fr,Sa 23:59-31:00"
+    "https://www.fiestashoy.com/discotecas/discoteca-pool-occo-sevilla",
+    "https://www.salir.com/las-mejores-discotecas-de-sevilla-art-542.html"
+   ]
   },
   {
    "busca": "^abril sevilla$",
@@ -2189,9 +2263,13 @@
     ]
    },
    "incluye": 1,
+   "musica": [
+    "electrónica"
+   ],
    "aviso": "Es el precio de salida: según la noche y la hora, sube.",
    "fuentes": [
-    "https://www.discoruta.com/discotecas/discoteca-abril-sevilla/"
+    "https://www.discoruta.com/discotecas/discoteca-abril-sevilla/",
+    "https://www.salir.com/discotecas-de-musica-electronica-en-sevilla-art-606.html"
    ]
   },
   {
@@ -2240,8 +2318,8 @@
     ]
    },
    "incluye": 1,
+   "horario": "Sa 22:00-31:30",
    "musica": [
-    "techno",
     "electrónica"
    ],
    "aviso": "La copa, solo si entras pronto: mira la hora en la entrada.",
@@ -2249,8 +2327,7 @@
     "https://xceed.me/blog/es/las-10-mejores-discotecas-de-valencia-y-por-que-tienes-que-visitarlas/",
     "https://www.discoruta.com/discotecas/spook-club/",
     "https://www.fiestashoy.com/discotecas/discoteca-spook"
-   ],
-   "horario": "Sa 22:00-31:30"
+   ]
   },
   {
    "busca": "^discoteca barraca$",
@@ -2262,7 +2339,6 @@
     ]
    },
    "musica": [
-    "house",
     "electrónica"
    ],
    "fuentes": [
@@ -2348,8 +2424,13 @@
      25
     ]
    },
+   "musica": [
+    "electrónica",
+    "comercial"
+   ],
    "fuentes": [
-    "https://www.discoruta.com/event/bcm-disco/"
+    "https://www.discoruta.com/event/bcm-disco/",
+    "https://www.mallorca.com/es/gastronomia/vida-nocturna/bcm"
    ]
   },
   {
@@ -2374,8 +2455,6 @@
     ]
    },
    "musica": [
-    "house",
-    "techno",
     "electrónica"
    ],
    "aviso": "Entrada comprada con antelación; en puerta, unos 20 € más. Abre por temporada.",
@@ -2406,7 +2485,6 @@
     ]
    },
    "musica": [
-    "house",
     "electrónica"
    ],
    "aviso": "Entrada comprada con antelación; en puerta, unos 20 € más. Abre por temporada.",
@@ -2436,8 +2514,7 @@
     ]
    },
    "musica": [
-    "techno",
-    "house"
+    "electrónica"
    ],
    "aviso": "Entrada comprada con antelación; en puerta, unos 20 € más. Abre por temporada.",
    "fuentes": [
@@ -2466,9 +2543,13 @@
      5
     ]
    },
+   "musica": [
+    "electrónica"
+   ],
    "aviso": "Entrada comprada con antelación; en puerta, unos 20 € más. Abre por temporada.",
    "fuentes": [
-    "https://ticketsibiza.com/clubs/"
+    "https://ticketsibiza.com/clubs/",
+    "https://ticketsibiza.com/clubs/eden"
    ]
   },
   {"busca": "^ke copas$", "cp": "28", "horario": "Mo-Th 19:00-27:00; Fr,Sa 19:00-28:00", "fuentes": ["https://es.restaurantguru.com/KECOPAS-San-Fernando-de-Henares"]},
@@ -2739,7 +2820,7 @@
   {"busca": "\\bk nalla\\b", "cp": "37002", "horario": "Fr 22:00-28:30; Sa 18:00-28:30; Su 17:00-22:00", "fuentes": ["https://www.fiestashoy.com/discotecas/k-nalla-club"]},
   {"busca": "^posada de las animas$", "cp": "37002", "horario": "Fr 23:00-30:00; Sa 24:00-30:30", "fuentes": ["https://www.fiestashoy.com/discotecas/posada-de-las-nimas-disco-salamanca"]},
   {"busca": "\\blaval genoves submarino\\b", "cp": "37002", "horario": "Fr 23:30-28:00; Sa 23:30-28:30", "fuentes": ["https://www.fiestashoy.com/discotecas/de-laval-genov-s-el-submarino"]},
-  {"busca": "^camelot salamanca$", "cp": "37002", "horario": "Fr 23:00-30:00; Sa 23:00-30:30", "fuentes": ["https://www.discotecas.one/provincia-lamanca/lamanca/camelot-club"]},
+  {"busca": "^camelot salamanca$", "cp": "37002", "horario": "Fr 23:00-30:00; Sa 23:00-30:30", "musica": ["80s-90s"], "fuentes": ["https://www.discotecas.one/provincia-lamanca/lamanca/camelot-club", "https://www.salir.com/discoteca-camelot-salamanca-neg-127671.html"]},
   {"busca": "\\banaga 15\\b", "cp": "38002", "horario": "Mo-Su 22:00-28:00", "fuentes": ["https://www.discotecas.one/provincia-nta-cruz-de-tenerife/nta-cruz-de-tenerife/anaga-15-pubkaraoke"]},
   {"busca": "\\bpunta cana\\b", "cp": "38650", "horario": "Fr,Sa 20:00-27:30; Su 20:00-27:00", "fuentes": ["https://www.fiestashoy.com/discotecas/punta-cana-disco-los-cristianos"]},
   {"busca": "\\bjoyce\\b", "cp": "38650", "horario": "Fr-Su 12:00-28:00", "fuentes": ["https://www.discotecas.one/provincia-nta-cruz-de-tenerife/arona/joyce"]},

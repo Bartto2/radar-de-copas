@@ -64,7 +64,7 @@ describe('precios', () => {
 
 describe('de dónde sale cada dato', () => {
   const ficha = { precios: { copa: [10, 12] as [number, number] }, horario: 'Fr 23:00-06:00', musica: ['rock'], fuentes: ['https://ejemplo.es'] }
-  const gente = (n: number): Resumen => ({ local_id: 'aaaaaaaaaaaa', precios: { copa: { p: 14, n }, chupito: { p: 3, n: 1 } }, musica: ['pop'], ofrece: [], horario: 'Sa 23:00-06:00', n })
+  const gente = (n: number): Resumen => ({ local_id: 'aaaaaaaaaaaa', precios: { copa: { p: 14, n }, chupito: { p: 3, n: 1 } }, musica: ['pop'], oyen: n, ofrece: [], horario: 'Sa 23:00-06:00', n })
   it('la guía manda hasta que coinciden tres', () => {
     expect(completa(local(), ficha, gente(2)).precios.copa).toMatchObject({ rango: [10, 12], origen: 'guia' })
     expect(completa(local(), ficha, gente(3)).precios.copa).toMatchObject({ rango: [14, 14], origen: 'gente', votos: 3 })
@@ -72,9 +72,9 @@ describe('de dónde sale cada dato', () => {
     expect(completa(local(), ficha, gente(3)).horario).toBe('Fr 23:00-06:00')
   })
   it('lo de uno rellena huecos', () => {
-    const l = completa(local(), ficha, undefined, chivatazo({ precios: { copa: 99, agua: 2 }, musica: ['techno'] }))
+    const l = completa(local(), ficha, undefined, chivatazo({ precios: { copa: 99, agua: 2 }, musica: ['electrónica'] }))
     expect(l.precios).toMatchObject({ copa: { origen: 'guia' }, agua: { rango: [2, 2], origen: 'yo' } })
-    expect(l.musica).toEqual(['rock', 'techno'])
+    expect(l.musica).toEqual(['rock', 'electrónica'])
   })
   it('tu horario manda sobre el de OpenStreetMap, y el comprobado sobre el tuyo', () => {
     const l = local({ horario: 'Mo-Su 20:00-02:00', origenHorario: 'osm' })
@@ -87,6 +87,12 @@ describe('de dónde sale cada dato', () => {
     expect(completa(local({ musica: ['latina'] }), ficha).musica).toEqual(['rock'])
     expect(completa(local({ musica: ['latina'] }), undefined, gente(1)).musica).toEqual(['latina', 'pop'])
   })
+  it('con la música, la gente manda si no se sabía nada o si ya son tres', () => {
+    expect(completa(local(), undefined, gente(1))).toMatchObject({ musica: ['pop'], origenMusica: 'gente', oyen: 1 })
+    expect(completa(local(), ficha, gente(2))).toMatchObject({ musica: ['rock', 'pop'], origenMusica: undefined, oyen: undefined })
+    expect(completa(local(), ficha, gente(3))).toMatchObject({ musica: ['pop'], origenMusica: 'gente', oyen: 3 })
+    expect(completa(local(), undefined, undefined, chivatazo({ musica: ['indie'] }))).toMatchObject({ musica: ['indie'], origenMusica: 'yo' })
+  })
   it('sin nada nuevo devuelve el mismo objeto', () => {
     const l = local()
     expect(completa(l)).toBe(l)
@@ -94,13 +100,13 @@ describe('de dónde sale cada dato', () => {
 })
 
 describe('filtros', () => {
-  const l = local({ precios: { entrada: guia(10, 20), copa: guia(8, 10) }, musica: ['techno', 'house'], ofrece: ['dj', 'terraza'], horario: 'Fr 23:00-06:00' })
+  const l = local({ precios: { entrada: guia(10, 20), copa: guia(8, 10) }, musica: ['electrónica', 'pop'], ofrece: ['dj', 'terraza'], horario: 'Fr 23:00-06:00' })
   const con = (f: Partial<typeof SIN_FILTROS>, x = l) => pasa(x, { ...SIN_FILTROS, ...f }, 4)
   it('pasa y no pasa', () => {
     expect(con({})).toBe(true)
     expect(con({ tipos: ['pub'] })).toBe(false)
     expect(con({ tipos: ['pub', 'discoteca'] })).toBe(true)
-    expect(con({ musica: ['techno', 'rock'] })).toBe(true) // cualquiera de las músicas
+    expect(con({ musica: ['electrónica', 'rock'] })).toBe(true) // cualquiera de las músicas
     expect(con({ ofrece: ['dj', 'karaoke'] })).toBe(false) // pero todo lo que se pide
     expect(con({ copaMax: 9 })).toBe(true)
     expect(con({ copaMax: 8 })).toBe(false)

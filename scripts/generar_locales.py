@@ -101,7 +101,8 @@ VACIAS = re.compile(r"\b(discotecas?|disco|pub|sala|club|the|bar|el|la|los|las|c
 
 # Etiquetas solo cuando el propio nombre o la categoría lo dicen
 MUSICA = [
-    ("techno", r"\btechno\b"), ("house", r"\b(tech|deep|afro) ?house\b"), ("rock", r"\b(rock|heavy|metal|punk)\b"),
+    ("electrónica", r"\b(techno|hardcore|electronica|(tech|deep|afro) ?house)\b"), ("metal y punk", r"\b(heavy|metal|punk)\b"),
+    ("rock and roll", r"\brock( and| n| y)? roll\b|\brockabilly\b"), ("rock", r"\brock\b(?!( and| n| y)? roll)"),
     # Ni "La Latina" es un baile ni "La Habana" pone salsa por fuerza
     ("latina", r"\b(salsa|bachata|latin|latinos?|merengue|mambo)\b|(?<!\bla )\blatina\b"),
     ("reguetón", r"\b(reggaeton|regueton|perreo)\b"), ("flamenco", r"\b(flamenc\w*|rumba|sevillanas|tablao)\b"),

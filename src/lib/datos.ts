@@ -1,5 +1,5 @@
-import { CENSO, CONCEPTOS, TIPOS } from './tipos'
-import type { Aporte, Ciudad, Ficha, Local, Precio, Resumen, Zona } from './tipos'
+import { CENSO, CONCEPTOS, TESTIGOS, TIPOS } from './tipos'
+import type { Aporte, Ciudad, Ficha, Local, Origen, Precio, Resumen, Zona } from './tipos'
 
 // Las listas de public/datos, tal como las escribe scripts/generar_locales.py. Un hueco es un 0
 type FilaCiudad = [nombre: string, lon: number, lat: number, n: number]
@@ -154,7 +154,7 @@ export function completa(l: Local, ficha?: Ficha, gente?: Resumen, mio?: Aporte)
     const yo = mio?.precios[c]
     // La gente manda cuando no hay otra fuente o cuando ya coinciden tres
     let p: Precio | undefined
-    if (g && (!guia || g.n >= 3)) p = { rango: [g.p, g.p], origen: 'gente', votos: g.n }
+    if (g && (!guia || g.n >= TESTIGOS)) p = { rango: [g.p, g.p], origen: 'gente', votos: g.n }
     else if (guia) p = { rango: guia, origen: 'guia' }
     else if (yo !== undefined) p = { rango: [yo, yo], origen: 'yo' }
     if (p) precios[c] = p
@@ -164,11 +164,14 @@ export function completa(l: Local, ficha?: Ficha, gente?: Resumen, mio?: Aporte)
     : gente?.horario ? [gente.horario, 'gente' as const]
     : mio?.horario ? [mio.horario, 'yo' as const]
     : l.horario ? [l.horario, 'osm' as const] : []
+  // La música de la ficha está comprobada; la otra se deduce del nombre del local. Con la gente, igual que los precios
+  const sabida = ficha?.musica ?? l.musica
+  const mandan = gente !== undefined && gente.oyen >= (sabida.length ? TESTIGOS : 1)
+  const origenMusica: Origen | undefined = mandan ? 'gente' : sabida.length || !mio?.musica.length ? undefined : 'yo'
   return {
-    ...l, precios, horario, origenHorario,
+    ...l, precios, horario, origenHorario, origenMusica, oyen: mandan ? gente.oyen : undefined,
     incluye: ficha?.incluye, aviso: ficha?.aviso, taquilla: ficha?.taquilla, fuentes: ficha?.fuentes ?? [],
-    // La música de la ficha está comprobada; la otra se deduce del nombre del local
-    musica: une(ficha?.musica ?? l.musica, gente?.musica, mio?.musica),
+    musica: mandan ? gente.musica : une(sabida, gente?.musica, mio?.musica),
     ofrece: une(ficha?.ofrece, l.ofrece, gente?.ofrece, mio?.ofrece),
   }
 }

@@ -5,13 +5,14 @@ import { NoVale } from './dominio/errores.ts'
 import { permite } from './dominio/permisos.ts'
 import { buzon, persona, leeAlias, leeCambio, leeCambios, leeCodigo, leeCorreo, leeLocal, leeToken, leeUuid, objeto } from './dominio/reglas.ts'
 import { resume } from './dominio/resumen.ts'
+import { MAX_SUENA, MUSICAS } from './dominio/tipos.ts'
 import type { Aporte } from './dominio/tipos.ts'
 import type { Puertos } from './puertos.ts'
 import { redDe } from './worker.ts'
 
 const L = '28ae19f4bda1'
 const U = 'aaaaaaaa-1111-4111-8111-111111111111'
-const aporte: Aporte = { local_id: L, precios: { copa: 9.999, entrada: 0 }, musica: ['techno', 'house', 'techno'], ofrece: [], horario: 'Fr,Sa 24:30-30:00' }
+const aporte: Aporte = { local_id: L, precios: { copa: 9.999, entrada: 0 }, musica: ['pop', 'rock', 'pop'], ofrece: [], horario: 'Fr,Sa 24:30-30:00' }
 
 describe('la arquitectura', () => {
   // Las dependencias van siempre hacia dentro: el dominio no conoce a nadie, y los casos de uso solo a los puertos
@@ -65,7 +66,7 @@ describe('la puerta', () => {
 describe('lo que llega de fuera', () => {
   it('acepta lo que manda la app', () => {
     expect(leeCambio({ que: 'favorito', id: L, si: true })).toEqual({ que: 'favorito', id: L, si: true })
-    expect(leeCambio({ que: 'aporte', aporte })).toEqual({ que: 'aporte', aporte: { ...aporte, precios: { copa: 10, entrada: 0 }, musica: ['techno', 'house'] } })
+    expect(leeCambio({ que: 'aporte', aporte })).toEqual({ que: 'aporte', aporte: { ...aporte, precios: { copa: 10, entrada: 0 }, musica: ['pop', 'rock'] } })
     expect(leeCambio({ que: 'ruta', ruta: { id: U, nombre: '  Cumple 🏳️‍🌈 ', paradas: [L, L] } })).toEqual({ que: 'ruta', ruta: { id: U, nombre: 'Cumple 🏳️‍🌈', paradas: [L] } })
     expect(leeCambio({ que: 'borra-ruta', id: U })).toEqual({ que: 'borra-ruta', id: U })
     expect(leeCambio({ que: 'borra-aporte', id: L })).toEqual({ que: 'borra-aporte', id: L })
@@ -127,12 +128,20 @@ describe('el resumen de lo que cuenta la gente', () => {
   const de = (x: Partial<Aporte>): Aporte => ({ local_id: L, precios: {}, musica: [], ofrece: [], horario: null, ...x })
   it('da la media, lo que repite la mitad y cuántos son, y nada más', () => {
     expect(resume(L, [
-      de({ precios: { copa: 10, entrada: 0 }, musica: ['techno'], horario: 'Fr,Sa 24:30-30:00' }),
-      de({ precios: { copa: 12.5 }, musica: ['techno', 'rock'] }),
-      de({ precios: { copa: 900 }, musica: ['techno'] }),
+      de({ precios: { copa: 10, entrada: 0 }, musica: ['electrónica'], horario: 'Fr,Sa 24:30-30:00' }),
+      de({ precios: { copa: 12.5 }, musica: ['electrónica', 'rock'] }),
+      de({ precios: { copa: 900 }, musica: ['electrónica'] }),
       de({}),
-    ])).toEqual({ local_id: L, precios: { copa: { p: 11.25, n: 2 }, entrada: { p: 0, n: 1 } }, musica: ['techno'], ofrece: [], horario: 'Fr,Sa 24:30-30:00', n: 4 })
+    ])).toEqual({ local_id: L, precios: { copa: { p: 11.25, n: 2 }, entrada: { p: 0, n: 1 } }, musica: ['electrónica'], oyen: 3, ofrece: [], horario: 'Fr,Sa 24:30-30:00', n: 4 })
     expect(resume(L, [de({ precios: { copa: 9 } }), de({ precios: { copa: 10.5 } })]).precios.copa).toEqual({ p: 9.75, n: 2 })
+  })
+  it('de la música sale lo que suele sonar: lo que repite la mitad o, si cada uno dice una cosa, lo más repetido', () => {
+    const suena = (...xs: string[][]) => { const { musica, oyen } = resume(L, xs.map((musica) => de({ musica }))); return [musica, oyen] }
+    expect(suena([])).toEqual([[], 0])
+    expect(suena(['pop'], [], ['pop', 'rock'], ['pop'])).toEqual([['pop'], 3])
+    expect(suena(['pop'], ['pop'], ['rock'], ['indie'], ['latina'])).toEqual([['pop'], 5])
+    expect(suena(['pop'], ['rock'], ['indie'])).toEqual([['indie', 'pop', 'rock'], 3])
+    expect((suena([...MUSICAS])[0] as string[]).length).toBe(MAX_SUENA) // quien lo marca todo no dice nada
   })
   it('los disparates no cuentan, salvo que lo digan tres', () => {
     const copa = (...xs: number[]) => resume(L, xs.map((x) => de({ precios: { copa: x } }))).precios.copa

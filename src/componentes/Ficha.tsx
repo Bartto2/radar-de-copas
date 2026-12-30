@@ -24,6 +24,8 @@ interface Props {
   alPecar: () => void
   alRuta: () => void
   alChivar: () => void
+  /** Chivarse de lo que suena y lo que hay. */
+  alSonar: () => void
   alCompartir: () => void
 }
 
@@ -48,7 +50,7 @@ const CENSO = 'https://datos.madrid.es/dataset/200085-0-censo-locales'
 const quien = (p: Precio) =>
   p.origen === 'gente' ? (p.votos === 1 ? 'lo dice 1 persona' : `lo dicen ${p.votos} personas`) : p.origen === 'yo' ? 'lo dices tú' : ''
 
-export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar, alCompartir }: Props) {
+export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar, alSonar, alCompartir }: Props) {
   const ahora = c.ahora(l.lon)
   const hoy = Math.floor(ahora / 1440)
   const noche = nocheDe(ahora)
@@ -125,8 +127,16 @@ export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar,
 
       {l.aviso && <p className="aviso"><Icono n="aviso" />{l.aviso}</p>}
 
-      <h3>Lo que suena</h3>
+      <h3>Lo que suele sonar</h3>
       <Etiquetas de={l.musica} />
+      {l.musica.length > 0 && (
+        <p className="nota">
+          {l.origenMusica === 'yo' ? 'Lo dices tú.' : <>
+            {l.origenMusica === 'gente' && (l.oyen === 1 ? 'Lo dice 1 persona. ' : `Lo dicen ${l.oyen} personas. `)}Si esa noche hay otra fiesta, puede cambiar.
+          </>}
+        </p>
+      )}
+      {!mio?.musica.length && <button className="boton hueco" onClick={alSonar}><Icono n="chivato" />{l.musica.length ? '¿Suena otra cosa? Dilo tú' : '¿Qué suena? Dilo tú'}</button>}
       <h3>Lo que ofrece</h3>
       <Etiquetas de={l.ofrece} />
 

@@ -1,4 +1,4 @@
-import { CONCEPTOS, TECHO, TESTIGOS } from './tipos.ts'
+import { CONCEPTOS, MAX_SUENA, TECHO, TESTIGOS } from './tipos.ts'
 import type { Aporte, Concepto, Resumen } from './tipos.ts'
 
 function mediana(xs: number[]): number {
@@ -28,6 +28,12 @@ function comun(listas: string[][]): string[] {
   return cuenta(dicen.flat()).filter(([, n]) => n * 2 >= dicen.length).map(([x]) => x)
 }
 
+/** Lo que suele sonar: lo que repite al menos la mitad o, si cada uno dice una cosa, lo más repetido. */
+function suena(listas: string[][]): string[] {
+  const votos = cuenta(listas.flat())
+  return (comun(listas).length ? comun(listas) : votos.filter(([, n]) => n === votos[0][1]).map(([x]) => x)).slice(0, MAX_SUENA)
+}
+
 /** Lo que se enseña de lo que cuenta la gente de un local: la media de cada precio y cuántos la hacen. Nunca quién. */
 export function resume(local_id: string, de: Aporte[]): Resumen {
   const precios: Resumen['precios'] = {}
@@ -35,8 +41,9 @@ export function resume(local_id: string, de: Aporte[]): Resumen {
     const p = precio(k, de.flatMap((a) => a.precios[k] ?? []))
     if (p) precios[k] = p
   }
+  const musica = de.map((a) => a.musica).filter((m) => m.length)
   return {
-    local_id, precios, musica: comun(de.map((a) => a.musica)), ofrece: comun(de.map((a) => a.ofrece)),
+    local_id, precios, musica: suena(musica), oyen: musica.length, ofrece: comun(de.map((a) => a.ofrece)),
     horario: cuenta(de.flatMap((a) => a.horario ?? []))[0]?.[0] ?? null, n: de.length,
   }
 }

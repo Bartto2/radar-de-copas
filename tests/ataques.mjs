@@ -493,7 +493,7 @@ const ataques = {
     }
     const [n, jefa] = [await alguien(), await alguien({ rol: 'admin' })]
     const rutas = TODAS.filter((r) => r.cuerpo && !/salir/.test(r.camino))
-    const buenos = { 'POST /api/cambios': () => ({ cuenta: n.id, cambios: [peca(L), chiva({ musica: ['techno'], horario: 'Fr 23:00-06:00' }), ruta(), { que: 'borra-ruta', id: UUID }] }) }
+    const buenos = { 'POST /api/cambios': () => ({ cuenta: n.id, cambios: [peca(L), chiva({ musica: ['electrónica'], horario: 'Fr 23:00-06:00' }), ruta(), { que: 'borra-ruta', id: UUID }] }) }
     const salen = {}
     for (let i = 0; i < 60; i++) {
       n.casa = jefa.casa = otraCasa()
@@ -535,9 +535,9 @@ const ataques = {
   // ---- Fugas
   async 'saber quién ha contado algo, o quién tiene cuenta'() {
     const n = await alguien()
-    await n.cambia(chiva({ local_id: local(9, '41'), musica: ['techno'] }))
+    await n.cambia(chiva({ local_id: local(9, '41'), musica: ['electrónica'] }))
     const r = await navegador().pide('GET', '/api/gente/41')
-    assert.deepEqual(r.json, [{ local_id: local(9, '41'), precios: { copa: { p: 10, n: 1 } }, musica: ['techno'], ofrece: [], horario: null, n: 1 }])
+    assert.deepEqual(r.json, [{ local_id: local(9, '41'), precios: { copa: { p: 10, n: 1 } }, musica: ['electrónica'], oyen: 1, ofrece: [], horario: null, n: 1 }])
     const [si, no] = [await navegador().pide('POST', '/api/entrar/correo', { correo: n.correo }), await navegador().pide('POST', '/api/entrar/correo', { correo: 'no.existe@ejemplo.es' })]
     const sin = ({ estado, texto, cabeceras: { date, ...c } }) => ({ estado, texto, c: { ...c, 'set-cookie': c['set-cookie'].map((x) => x.replace(/=[\w-]{43}/, '=')) } })
     assert.deepEqual(sin(si), sin(no))

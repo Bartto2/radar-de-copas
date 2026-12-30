@@ -23,6 +23,15 @@ def local(id, nombre, lon=-3.70, lat=40.42):
     return {"id": id, "nombre": nombre, "lon": lon, "lat": lat, "muni": "Madrid", "sitio": "Malasaña, Madrid"}
 
 
+class Musica(unittest.TestCase):
+    def test_la_del_nombre(self):
+        de = lambda nombre: g.etiquetas(nombre, "")[0]
+        self.assertEqual(de("Sala Techno Factory"), ["electrónica"])
+        self.assertEqual(de("Rock & Roll Bar"), ["rock and roll"])
+        self.assertEqual(de("Heavy Rock Pub"), ["metal y punk", "rock"])
+        self.assertEqual(de("Bar La Latina"), [])
+
+
 class Continuidad(unittest.TestCase):
     def test_conserva_el_id_del_mismo_local(self):
         ahora = [local("28b", "Sala Trueno", lat=40.4205), local("28c", "Bar Relámpago")]

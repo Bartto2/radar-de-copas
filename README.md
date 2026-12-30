@@ -9,6 +9,7 @@ Las discotecas, pubs, coctelerías, salas de conciertos y karaokes de España en
 - **Ficha** con precios, horario, música, enlace para **comprar entradas** y botón a su ficha de **Google Maps**.
 - **Rutas**: las montas, se ordenan para andar menos, dicen lo que cuestan y se comparten con un enlace.
 - **Pecados** (favoritos) y **chivatazos**: cualquiera cuenta lo que le han cobrado. Sale la media del último año sin los disparates: una copa de 30 € o más no cuenta hasta que lo dicen tres personas (`TECHO`, en `api/dominio/tipos.ts`), y con tres o más opiniones se quita lo que pase del doble o no llegue a la mitad de lo normal.
+- **Lo que suele sonar**: también lo pone la gente. Sale lo que repite la mitad de los que opinan o, si no hay acuerdo, lo más repetido (cuatro estilos como mucho). Manda sobre las guías desde tres opiniones. El techno, el house y el hardcore van en «electrónica» (`MUSICAS`, en `api/dominio/tipos.ts`).
 - **Cuentas** con Google, Apple o correo, y rol de usuario o de admin.
 - **App de Android** para Google Play.
 

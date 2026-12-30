@@ -26,6 +26,12 @@ const SIGLAS: Record<string, string> = { dj: 'DJ', lgtbi: 'LGTBI+' }
 /** Una música o algo que ofrece el local, para enseñarlo. */
 export const etiqueta = (t: string) => SIGLAS[t] ?? t.charAt(0).toUpperCase() + t.slice(1)
 
+/** Otras maneras de pedir una música en el buscador. */
+export const TAMBIEN: Record<string, string> = {
+  electrónica: 'techno tecno house hardcore trance', reguetón: 'reggaeton perreo dembow', latina: 'salsa bachata merengue cumbia',
+  'rock and roll': 'rockabilly', 'metal y punk': 'heavy', 'hip hop': 'rap', '80s-90s': 'ochentas noventas remember', española: 'pachanga copla',
+}
+
 /** Lo que se pone donde aún no hay dato: es mejor que inventarlo. */
 export const PENDIENTE = 'Próximamente'
 export const SIN_ENTRADA = 'En puerta o gratis'
