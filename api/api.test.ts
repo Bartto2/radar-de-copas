@@ -4,7 +4,7 @@ import { api, RUTAS } from './adaptadores/http.ts'
 import { NoVale } from './dominio/errores.ts'
 import { permite } from './dominio/permisos.ts'
 import { buzon, persona, leeAlias, leeCambio, leeCambios, leeCodigo, leeCorreo, leeLocal, leeToken, leeUuid, objeto } from './dominio/reglas.ts'
-import { resume } from './dominio/resumen.ts'
+import { deFiar, resume } from './dominio/resumen.ts'
 import { MAX_SUENA, MUSICAS } from './dominio/tipos.ts'
 import type { Aporte } from './dominio/tipos.ts'
 import type { Puertos } from './puertos.ts'
@@ -31,8 +31,8 @@ describe('la arquitectura', () => {
   })
   it('ninguna orden de la base de datos lleva nada pegado', () => {
     const d1 = readFileSync(new URL('./adaptadores/d1.ts', import.meta.url), 'utf8')
-    const pegado = [...d1.matchAll(/`[^`]*\$\{([^}]+)\}[^`]*`/g)].map((m) => m[1])
-    expect(pegado).toEqual(['provincia', 'tabla']) // el primero no es una orden, es un valor; el otro sale de una lista escrita ahí
+    const pegado = [...new Set([...d1.matchAll(/`[^`]*?\$\{([^}]+)\}/g)].map((m) => m[1]))]
+    expect(pegado).toEqual(['AVISOS', 'provincia', 'tabla']) // un trozo de orden fijo, escrito ahí; un valor, que no es una orden, y una lista también escrita ahí
   })
 })
 
@@ -132,7 +132,7 @@ describe('el resumen de lo que cuenta la gente', () => {
       de({ precios: { copa: 12.5 }, musica: ['electrónica', 'rock'] }),
       de({ precios: { copa: 900 }, musica: ['electrónica'] }),
       de({}),
-    ])).toEqual({ local_id: L, precios: { copa: { p: 11.25, n: 2 }, entrada: { p: 0, n: 1 } }, musica: ['electrónica'], oyen: 3, ofrece: [], horario: 'Fr,Sa 24:30-30:00', n: 4 })
+    ])).toEqual({ local_id: L, precios: { copa: { p: 11.25, n: 2 }, entrada: { p: 0, n: 1 } }, musica: ['electrónica'], oyen: 3, ofrece: [], horario: 'Fr,Sa 24:30-30:00', abren: 1, n: 4 })
     expect(resume(L, [de({ precios: { copa: 9 } }), de({ precios: { copa: 10.5 } })]).precios.copa).toEqual({ p: 9.75, n: 2 })
   })
   it('de la música sale lo que suele sonar: lo que repite la mitad o, si cada uno dice una cosa, lo más repetido', () => {
@@ -143,13 +143,40 @@ describe('el resumen de lo que cuenta la gente', () => {
     expect(suena(['pop'], ['rock'], ['indie'])).toEqual([['indie', 'pop', 'rock'], 3])
     expect((suena([...MUSICAS])[0] as string[]).length).toBe(MAX_SUENA) // quien lo marca todo no dice nada
   })
+  it('lo que ofrece lo tienen que decir dos, y lo que es para bromas, tres', () => {
+    const ofrece = (...xs: string[][]) => resume(L, xs.map((x) => de({ ofrece: x }))).ofrece
+    expect(ofrece(['lgtbi', 'dj'])).toEqual([])
+    expect(ofrece(['lgtbi', 'dj', 'accesible'], ['lgtbi', 'dj', 'accesible'])).toEqual(['dj'])
+    expect(ofrece(['lgtbi'], ['lgtbi'], ['lgtbi', 'accesible'])).toEqual(['lgtbi'])
+    expect(ofrece(['lgtbi'], ['lgtbi'], ['lgtbi'], ['dj'], ['dj'], ['dj'], ['dj'])).toEqual(['dj']) // tres graciosos contra cuatro
+  })
+  it('dice cuántos dan el mismo horario', () => {
+    const [a, b] = ['Fr 23:00-06:00', 'Sa 23:00-06:00']
+    expect(resume(L, [a, b, b].map((horario) => de({ horario })))).toMatchObject({ horario: b, abren: 2 })
+    expect(resume(L, [de({})])).toMatchObject({ horario: null, abren: 0 })
+  })
+  it('a quien miente por costumbre no se le cree en ningún sitio', () => {
+    const sitios = ['28aaaaaaaaa1', '28aaaaaaaaa2', '28aaaaaaaaa3', '28aaaaaaaaa4']
+    const dice = (usuario: string, copa: number, cuales = sitios) => cuales.map((local_id) => ({ ...de({ precios: { copa } }), local_id, usuario }))
+    const quedan = (...xs: ReturnType<typeof dice>[]) => [...new Set(deFiar(xs.flat()).map((a) => a.usuario))].join('')
+    const verdad = [dice('a', 10), dice('b', 11), dice('c', 9)]
+    expect(quedan(...verdad, dice('z', 25, sitios.slice(0, 3)), dice('z', 28, ['28bbbbbbbbb1']))).toBe('abc')
+    expect(quedan(...verdad, dice('z', 1))).toBe('abc') // tirando para abajo, igual
+    expect(quedan(...verdad, dice('z', 25, sitios.slice(0, 2)))).toBe('abcz') // dos veces, un despiste
+    expect(quedan(...verdad, dice('z', 0))).toBe('abcz') // a unos les sale gratis y a otros no
+    expect(quedan(...verdad.slice(0, 2), dice('z', 25))).toBe('abz') // dos no bastan para desmentir a nadie
+    const muchos = Array.from({ length: 4 }, (_, i) => `28ccccccccc${i}`)
+    expect(quedan(...verdad, dice('z', 25), ...['a', 'b', 'c', 'z'].map((u) => dice(u, 10, muchos)))).toBe('abcz') // acierta tantas como falla
+  })
   it('los disparates no cuentan, salvo que lo digan tres', () => {
     const copa = (...xs: number[]) => resume(L, xs.map((x) => de({ precios: { copa: x } }))).precios.copa
     expect(copa(1000)).toBeUndefined()
     expect(copa(30, 50)).toBeUndefined()
     expect(copa(10, 1000)).toEqual({ p: 10, n: 1 })
     expect(copa(32, 35, 38)).toEqual({ p: 35, n: 3 }) // si es verdad, sale
-    expect(copa(10, 11, 12, 25, 1)).toEqual({ p: 11, n: 3 }) // ni el doble ni la mitad de lo normal
+    expect(copa(10, 11, 12, 25, 1)).toEqual({ p: 11, n: 3 })
+    expect(copa(10, 10, 15)).toEqual({ p: 11.67, n: 3 }) // justo una vez y media: cuenta
+    expect(copa(10, 10, 15.1)).toEqual({ p: 10, n: 2 }) // un poco más, ya no
     expect(copa(10, 10, 11, 9, 900, 900, 900)).toEqual({ p: 10, n: 4 }) // tres graciosos contra cuatro
     expect(resume(L, [de({ precios: { entrada: 0 } }), de({ precios: { entrada: 0 } }), de({ precios: { entrada: 15 } })]).precios.entrada).toEqual({ p: 0, n: 2 })
   })

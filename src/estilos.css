@@ -307,7 +307,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .elige-ruta button > span { flex: 1; display: grid; }
 .elige-ruta small { color: var(--apagado); overflow-wrap: anywhere; }
 .elige-ruta [aria-pressed=true] { color: var(--lima); }
-.moderar button:last-child { flex: 0 0 52px; color: #ff8fb4; }
+.moderar button + button { flex: 0 0 44px; padding: 8px 10px; color: #ff8fb4; }
 .letra { display: grid; gap: 10px; font-size: 14px; color: var(--apagado); }
 .letra b { color: var(--texto); }
 

@@ -38,7 +38,10 @@ export interface Resumen {
   /** Cuántos han dicho qué suena. */
   oyen: number
   ofrece: string[]
+  /** El que más repiten. */
   horario: string | null
+  /** Cuántos dicen ese horario. */
+  abren: number
   n: number
 }
 export const MAX_SUENA = 4
@@ -48,6 +51,8 @@ export interface AporteAjeno extends Aporte {
   usuario: string
   alias: string
   cambiado: number
+  /** Cuántos han avisado después de que no es verdad. */
+  avisos: number
 }
 
 export interface Ruta {

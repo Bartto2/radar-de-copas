@@ -1,4 +1,5 @@
 import { CENSO, CONCEPTOS, TESTIGOS, TIPOS } from './tipos'
+import { creible } from './precio'
 import type { Aporte, Ciudad, Ficha, Local, Origen, Precio, Resumen, Zona } from './tipos'
 
 // Las listas de public/datos, tal como las escribe scripts/generar_locales.py. Un hueco es un 0
@@ -144,24 +145,26 @@ export const bajaCambios = () => baja<Cambios>('cambios')
 
 const une = (...listas: (string[] | undefined)[]) => [...new Set(listas.flatMap((l) => l ?? []))]
 
-/** Junta los datos de un local con su ficha, lo que dice la gente y lo que ha dicho uno mismo. */
-export function completa(l: Local, ficha?: Ficha, gente?: Resumen, mio?: Aporte): Local {
+/**
+ * Junta los datos de un local con su ficha, lo que dice la gente y lo que ha dicho uno mismo. Hasta que son TESTIGOS, la gente
+ * solo rellena huecos, y con precios que no se salgan de lo que cobran los sitios `conocidos`.
+ */
+export function completa(l: Local, ficha?: Ficha, gente?: Resumen, mio?: Aporte, conocidos: Local[] = []): Local {
   if (!ficha && !gente && !mio) return l
   const precios: Local['precios'] = {}
   for (const c of CONCEPTOS) {
     const guia = ficha?.precios?.[c]
     const g = gente?.precios[c]
     const yo = mio?.precios[c]
-    // La gente manda cuando no hay otra fuente o cuando ya coinciden tres
     let p: Precio | undefined
-    if (g && (!guia || g.n >= TESTIGOS)) p = { rango: [g.p, g.p], origen: 'gente', votos: g.n }
+    if (g && (g.n >= TESTIGOS || (!guia && creible(l, c, g.p, conocidos)))) p = { rango: [g.p, g.p], origen: 'gente', votos: g.n }
     else if (guia) p = { rango: guia, origen: 'guia' }
     else if (yo !== undefined) p = { rango: [yo, yo], origen: 'yo' }
     if (p) precios[c] = p
   }
   const [horario, origenHorario] =
     ficha?.horario ? [ficha.horario, 'guia' as const]
-    : gente?.horario ? [gente.horario, 'gente' as const]
+    : gente?.horario && gente.abren >= (l.horario ? TESTIGOS : 1) ? [gente.horario, 'gente' as const]
     : mio?.horario ? [mio.horario, 'yo' as const]
     : l.horario ? [l.horario, 'osm' as const] : []
   // La música de la ficha está comprobada; la otra se deduce del nombre del local. Con la gente, igual que los precios
@@ -171,7 +174,7 @@ export function completa(l: Local, ficha?: Ficha, gente?: Resumen, mio?: Aporte)
   return {
     ...l, precios, horario, origenHorario, origenMusica, oyen: mandan ? gente.oyen : undefined,
     incluye: ficha?.incluye, aviso: ficha?.aviso, taquilla: ficha?.taquilla, fuentes: ficha?.fuentes ?? [],
-    musica: mandan ? gente.musica : une(sabida, gente?.musica, mio?.musica),
+    musica: mandan ? gente.musica : une(sabida, mio?.musica),
     ofrece: une(ficha?.ofrece, l.ofrece, gente?.ofrece, mio?.ofrece),
   }
 }

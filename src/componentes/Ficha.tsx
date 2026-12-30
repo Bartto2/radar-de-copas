@@ -27,6 +27,8 @@ interface Props {
   /** Chivarse de lo que suena y lo que hay. */
   alSonar: () => void
   alCompartir: () => void
+  /** Decir que lo que cuenta la gente no es verdad. Sin definir, si nadie ha contado nada. */
+  alAvisar?: () => void
 }
 
 export function CabeceraFicha({ l, c, alPecar, alCerrar }: Pick<Props, 'l' | 'c' | 'alPecar'> & { alCerrar: () => void }) {
@@ -50,7 +52,7 @@ const CENSO = 'https://datos.madrid.es/dataset/200085-0-censo-locales'
 const quien = (p: Precio) =>
   p.origen === 'gente' ? (p.votos === 1 ? 'lo dice 1 persona' : `lo dicen ${p.votos} personas`) : p.origen === 'yo' ? 'lo dices tú' : ''
 
-export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar, alSonar, alCompartir }: Props) {
+export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar, alSonar, alCompartir, alAvisar }: Props) {
   const ahora = c.ahora(l.lon)
   const hoy = Math.floor(ahora / 1440)
   const noche = nocheDe(ahora)
@@ -186,6 +188,8 @@ export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar,
           <button className="boton hueco" onClick={alChivar}><Icono n="chivato" />{mio ? 'Cambiar mi chivatazo' : 'Chivarse del precio'}</button>
         </div>
       )}
+
+      {alAvisar && <button className="enlace" onClick={alAvisar}>¿Algo de lo que dice la gente es mentira? Avisa</button>}
 
       {l.fuentes.length > 0 && (
         <p className="fuentes">

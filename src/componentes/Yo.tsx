@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { dicho, rango, RANGOS } from '../lib/frases'
-import { bajaAportes, cambiaAlias, entraConCodigo, Fallo, pideCodigo, retiraAporte } from '../lib/nube'
+import { bajaAportes, cambiaAlias, daPorBueno, entraConCodigo, Fallo, pideCodigo, retiraAporte, veta } from '../lib/nube'
 import type { Cambios, Espana } from '../lib/datos'
 import type { AporteAjeno, Local, Proveedor } from '../lib/tipos'
 import type { Usuario } from '../lib/usuario'
@@ -184,11 +184,14 @@ function PorCorreo({ prueba, mira }: { prueba: (p: Promise<unknown>) => Promise<
   )
 }
 
-/** Solo para el rol admin: ver y retirar lo que ha contado la gente. */
+/** Solo para el rol admin: ver lo que ha contado la gente, primero lo que alguien dice que no es verdad, y quitarlo. */
 function Moderar({ nombre, abre, avisa }: { nombre: (id: string) => Local | undefined; abre: (id: string) => void; avisa: (t: string) => void }) {
   const [lista, setLista] = useState<AporteAjeno[] | null>(null)
   const [error, setError] = useState(false)
+  const [mentiroso, setMentiroso] = useState<AporteAjeno | null>(null)
   useEffect(() => { bajaAportes().then(setLista, () => setError(true)) }, [])
+  const hace = (p: Promise<unknown>, cambio: (l: AporteAjeno[]) => AporteAjeno[], t: string) =>
+    p.then(() => { setLista((l) => cambio(l!)); avisa(t) }, () => avisa('No se ha podido. Prueba otra vez.'))
   return (
     <>
       <h3>Moderar chivatazos</h3>
@@ -198,15 +201,20 @@ function Moderar({ nombre, abre, avisa }: { nombre: (id: string) => Local | unde
         {lista?.map((a) => (
           <li key={a.usuario + a.local_id} className="moderar">
             <button onClick={() => abre(a.local_id)}>
-              <span><b>{nombre(a.local_id)?.nombre ?? a.local_id}</b><small>{dicho(a)} — {a.alias}, {new Date(a.cambiado).toLocaleDateString('es-ES')}</small></span>
+              <span><b>{nombre(a.local_id)?.nombre ?? a.local_id}</b><small>{a.avisos > 0 && <b>{a.avisos === 1 ? '1 aviso' : `${a.avisos} avisos`} de que es mentira. </b>}{dicho(a)} — {a.alias}, {new Date(a.cambiado).toLocaleDateString('es-ES')}</small></span>
             </button>
-            <button aria-label="Retirar este chivatazo" onClick={() => retiraAporte(a.usuario, a.local_id).then(
-              () => { setLista((l) => l!.filter((x) => x !== a)); avisa('Chivatazo retirado.') },
-              () => avisa('No se ha podido retirar.'),
-            )}><Icono n="basura" /></button>
+            {a.avisos > 0 && <button aria-label="Dar por bueno" onClick={() => hace(daPorBueno(a.local_id), (l) => l.map((x) => (x.local_id === a.local_id ? { ...x, avisos: 0 } : x)), 'Dado por bueno.')}><Icono n="tic" /></button>}
+            <button aria-label="Retirar este chivatazo" onClick={() => hace(retiraAporte(a.usuario, a.local_id), (l) => l.filter((x) => x !== a), 'Chivatazo retirado.')}><Icono n="basura" /></button>
+            <button aria-label={`Vetar a ${a.alias}`} onClick={() => setMentiroso(a)}><Icono n="cierra" /></button>
           </li>
         ))}
       </ul>
+      {mentiroso && (
+        <Seguro
+          titulo={`¿Vetar a ${mentiroso.alias}?`} texto="Todo lo que ha contado deja de salir, y lo que cuente después, también. No se le dice nada." si="Sí, vetar" alCerrar={() => setMentiroso(null)}
+          alSi={() => hace(veta(mentiroso.usuario), (l) => l.filter((x) => x.usuario !== mentiroso.usuario), 'Vetado. Que mienta a otro.')}
+        />
+      )}
     </>
   )
 }

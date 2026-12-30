@@ -24,7 +24,7 @@ import { codigoDe, completa, provinciaDe, TODAS } from './lib/datos'
 import { cuantos, erratas, nombreZonas, norma, parecido, pasa, porCerca, SIN_FILTROS } from './lib/filtros'
 import { CARGA, etiqueta, fraseBarrio, fraseEstado, PECADO, PERDON, TAMBIEN, VACIO } from './lib/frases'
 import { estado, nocheDe, podria } from './lib/horario'
-import { bajaGente } from './lib/nube'
+import { avisaDe, bajaGente } from './lib/nube'
 import { comparte, useAhora, useCamino, useMedia } from './lib/pantalla'
 import { gasto, tienePrecio } from './lib/precio'
 import { distancia, metros } from './lib/ruta'
@@ -131,10 +131,12 @@ function Noche({ todo }: { todo: Todo }) {
   // ---- Datos
   const { favoritos, rutas, aportes } = u.datos
   const misFavoritos = useMemo(() => new Set(favoritos), [favoritos])
+  /** Los que tienen precio de una guía: con ellos se compara lo que dice uno solo. */
+  const conocidos = useMemo(() => todo.locales.flatMap((l) => (fichas[l.id]?.precios ? completa(l, fichas[l.id]) : [])), [todo.locales, fichas])
   const locales = useMemo(() => {
     const mios = new Map(aportes.map((a) => [a.local_id, a]))
-    return todo.locales.map((l) => completa(l, fichas[l.id], gente[provinciaDe(l.id)]?.get(l.id), mios.get(l.id)))
-  }, [todo.locales, fichas, gente, aportes])
+    return todo.locales.map((l) => completa(l, fichas[l.id], gente[provinciaDe(l.id)]?.get(l.id), mios.get(l.id), conocidos))
+  }, [todo.locales, fichas, gente, aportes, conocidos])
   const porId = useMemo(() => new Map(locales.map((l) => [l.id, l])), [locales])
   const deIds = useCallback((ids: string[]) => ids.flatMap((id) => porId.get(id) ?? []), [porId])
 
@@ -360,6 +362,10 @@ function Noche({ todo }: { todo: Todo }) {
     u.cambia({ que: 'favorito', id: l.id, si })
     avisa(si ? PECADO[favoritos.length % PECADO.length] : PERDON)
   }
+  const denuncia = async (l: string) => {
+    if (!u.yo) { ir('/yo'); return avisa('Entra en tu cuenta y nos lo cuentas.') }
+    avisa(await avisaDe(l).then(() => 'Apuntado. Si más gente avisa, se esconde hasta que lo miremos.', () => 'No se ha podido avisar. Prueba dentro de un rato.'))
+  }
   const pasalo = async (titulo: string, texto: string, a: string) => {
     if (await comparte(titulo, texto, a) === 'copiado') avisa('Enlace copiado. Suéltalo en el grupo.')
   }
@@ -400,6 +406,7 @@ function Noche({ todo }: { todo: Todo }) {
       <Ficha
         key={elegido.id} l={elegido} c={c} consultado={espana?.consultado} todos={locales} mio={aportes.find((a) => a.local_id === elegido.id)} soloMio={!u.yo}
         alPecar={() => peca(elegido)} alRuta={() => setDialogo(rutas.length ? 'a-la-ruta' : 'nueva-ruta')} alChivar={() => setDialogo('chivato')} alSonar={() => setDialogo('chivato-musica')}
+        alAvisar={gente[provinciaDe(elegido.id)]?.has(elegido.id) ? () => denuncia(elegido.id) : undefined}
         alCompartir={() => pasalo(elegido.nombre, `Te espero en ${elegido.nombre}. Si no vienes, lo entenderé. Mentira.`, `/g/${elegido.id}`)}
       />
     )
@@ -628,7 +635,7 @@ function Noche({ todo }: { todo: Todo }) {
       )}
       {dialogo?.startsWith('chivato') && elegido && (
         <Chivato
-          l={elegido} primeroMusica={dialogo === 'chivato-musica'} mio={aportes.find((a) => a.local_id === elegido.id)} va={va} alCerrar={() => setDialogo(null)}
+          l={elegido} conocidos={conocidos} primeroMusica={dialogo === 'chivato-musica'} mio={aportes.find((a) => a.local_id === elegido.id)} va={va} alCerrar={() => setDialogo(null)}
           alGuardar={(aporte) => { u.cambia({ que: 'aporte', aporte }); setDialogo(null); avisa(CHIVATAZO[va]) }}
           alBorrar={() => { u.cambia({ que: 'borra-aporte', id: elegido.id }); setDialogo(null); avisa('Aquí nadie ha dicho nada.') }}
         />

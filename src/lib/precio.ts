@@ -56,3 +56,9 @@ export function loNormal(l: Local, conceptos: Concepto[], todos: Local[]): { con
   }
   return null
 }
+
+/** Si un precio que solo dicen uno o dos puede ser verdad: no llega al doble de lo que suelen cobrar ni se queda en menos de la mitad. Entrar barato o gratis sí se cree. */
+export function creible(l: Local, concepto: Concepto, precio: number, conocidos: Local[]): boolean {
+  const normal = loNormal(l, [concepto], conocidos)
+  return !normal || (precio <= normal.rango[1] * 2 && (concepto === 'entrada' || precio >= normal.rango[0] / 2))
+}

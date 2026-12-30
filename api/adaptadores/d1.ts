@@ -21,6 +21,10 @@ interface FilaAporte { local_id: string; precios: string; musica: string; ofrece
 const deFila = ({ local_id, precios, musica, ofrece, horario }: FilaAporte): Aporte =>
   ({ local_id, precios: JSON.parse(precios), musica: JSON.parse(musica), ofrece: JSON.parse(ofrece), horario })
 
+/** Los avisos de que un chivatazo (`a`) no es verdad: los de después, sin los de los vetados ni los que un admin ya ha mirado. */
+const AVISOS = `(SELECT count(*) FROM avisos AS v JOIN usuarios AS w ON w.id = v.usuario
+  WHERE v.local_id = a.local_id AND v.creado >= a.cambiado AND v.visto = 0 AND w.vetado = 0)`
+
 /** Los valores van siempre aparte, con bind: en el texto de una orden no se mete nada que venga de fuera. */
 export function almacenD1(bd: D1): Almacen {
   const di = (sql: string, ...valores: (string | number | null)[]) => bd.prepare(sql).bind(...valores)
@@ -95,20 +99,30 @@ export function almacenD1(bd: D1): Almacen {
     },
     async aplica(usuario, cambios, ahora) { await bd.batch(cambios.map((c, i) => orden(usuario, c, ahora + i))) },
 
-    async aportesDe(provincia, desde) {
+    async aportesDe(provincia, desde, avisos) {
       const { results } = await di(
-        `SELECT local_id, precios, musica, ofrece, horario FROM aportes WHERE local_id > ?1 AND local_id < ?2 AND cambiado > ?3`,
-        provincia, `${provincia}g`, desde).all<FilaAporte>() // detrás de la «f», que es la última cifra que puede llevar
-      return results.map(deFila)
+        `SELECT a.usuario, a.local_id, a.precios, a.musica, a.ofrece, a.horario FROM aportes AS a JOIN usuarios AS u ON u.id = a.usuario
+         WHERE a.local_id > ?1 AND a.local_id < ?2 AND a.cambiado > ?3 AND u.vetado = 0 AND ${AVISOS} < ?4`,
+        provincia, `${provincia}g`, desde, avisos).all<FilaAporte & { usuario: string }>() // detrás de la «f», que es la última cifra que puede llevar
+      return results.map((f) => ({ ...deFila(f), usuario: f.usuario }))
+    },
+    async avisa(usuario, local, ahora) {
+      await di(
+        `INSERT INTO avisos (usuario, local_id, creado) SELECT ?1, ?2, ?3
+         WHERE EXISTS (SELECT 1 FROM aportes WHERE local_id = ?2 AND cambiado > coalesce((SELECT creado FROM avisos WHERE usuario = ?1 AND local_id = ?2), 0))
+         ON CONFLICT (usuario, local_id) DO UPDATE SET creado = excluded.creado, visto = 0`, usuario, local, ahora).run()
     },
     async ultimosAportes(cuantos) {
       const { results } = await di(
-        `SELECT a.local_id, a.precios, a.musica, a.ofrece, a.horario, a.cambiado, a.usuario, u.alias
-         FROM aportes AS a JOIN usuarios AS u ON u.id = a.usuario ORDER BY a.cambiado DESC LIMIT ?1`, cuantos)
-        .all<FilaAporte & Pick<AporteAjeno, 'usuario' | 'alias' | 'cambiado'>>()
-      return results.map((f) => ({ ...deFila(f), usuario: f.usuario, alias: f.alias, cambiado: f.cambiado }))
+        // shortcut: los recorre todos para poner delante los avisados, guarda la cuenta cuando pasen de unos 50.000
+        `SELECT a.local_id, a.precios, a.musica, a.ofrece, a.horario, a.cambiado, a.usuario, u.alias, ${AVISOS} AS avisos
+         FROM aportes AS a JOIN usuarios AS u ON u.id = a.usuario WHERE u.vetado = 0 ORDER BY avisos DESC, a.cambiado DESC LIMIT ?1`, cuantos)
+        .all<FilaAporte & Pick<AporteAjeno, 'usuario' | 'alias' | 'cambiado' | 'avisos'>>()
+      return results.map((f) => ({ ...deFila(f), usuario: f.usuario, alias: f.alias, cambiado: f.cambiado, avisos: f.avisos }))
     },
     async retiraAporte(usuario, local) { await di('DELETE FROM aportes WHERE usuario = ?1 AND local_id = ?2', usuario, local).run() },
+    async daPorBueno(local) { await di('UPDATE avisos SET visto = 1 WHERE local_id = ?1', local).run() },
+    async veta(usuario) { await di("UPDATE usuarios SET vetado = 1 WHERE id = ?1 AND rol = 'usuario'", usuario).run() },
 
     async limpia(ahora) {
       await bd.batch(['sesiones', 'codigos', 'frenos'].map((tabla) => di(`DELETE FROM ${tabla} WHERE vence < ?1`, ahora)))

@@ -37,6 +37,10 @@ export const sube = (cuenta: string, cambios: Cambio[]) => llama('POST', 'cambio
 export const bajaGente = unaVez(async (provincia) =>
   new Map((await llama<Resumen[]>('GET', `gente/${provincia}`).catch(salvo<Resumen[]>(404, []))).map((r) => [r.local_id, r])))
 
+export const avisaDe = (local_id: string) => llama('POST', 'avisar', { local_id })
+
 // ---- Moderar. Solo contesta a un admin: lo decide la API, no la app
 export const bajaAportes = () => llama<AporteAjeno[]>('GET', 'moderar')
 export const retiraAporte = (usuario: string, local_id: string) => llama('POST', 'moderar/retirar', { usuario, local_id })
+export const daPorBueno = (local_id: string) => llama('POST', 'moderar/bueno', { local_id })
+export const veta = (usuario: string) => llama('POST', 'moderar/vetar', { usuario })

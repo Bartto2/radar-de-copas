@@ -87,6 +87,7 @@ const cumple = async (n, camino, a) => {
 const CUERPOS = {
   'POST /api/entrar/correo': { correo: 'nadie@ejemplo.es' }, 'POST /api/entrar/codigo': { codigo: '12345678' }, 'POST /api/salir': { todos: false },
   'POST /api/cambios': { cuenta: UUID, cambios: [peca(L)] }, 'PATCH /api/yo': { alias: 'Ana' }, 'POST /api/moderar/retirar': { usuario: UUID, local_id: L },
+  'POST /api/avisar': { local_id: L }, 'POST /api/moderar/bueno': { local_id: L }, 'POST /api/moderar/vetar': { usuario: UUID },
 }
 const TODAS = [...RUTAS].flatMap(([camino, m]) => Object.entries(m).map(([metodo, r]) => ({ metodo, camino, acceso: r.acceso, cuerpo: CUERPOS[`${metodo} ${camino}`] })))
 const DELATA = /sql|d1_|sqlite|constraint|stack|\.ts\b|\bat \w|undefined|exception|TypeError/i
@@ -140,12 +141,19 @@ const ataques = {
     assert.equal((await n.pide('GET', '/api/moderar')).estado, 403)
   },
 
+  async 'avisar de todo a lo loco'() {
+    const n = await alguien()
+    const van = []
+    for (let i = 0; i < 25; i++) van.push((await n.pide('POST', '/api/avisar', { local_id: local(i, '44') })).estado)
+    assert.deepEqual([van.filter((e) => e === 204).length, van.at(-1)], [20, 429])
+  },
+
   async 'que un admin fisgue pecados ajenos'() {
     const [ana, jefa] = [await alguien(), await alguien({ rol: 'admin' })]
     await ana.cambia(peca(local(77)), ruta({ nombre: 'Secreta' }), chiva({ local_id: local(78) }))
     const r = await jefa.pide('GET', '/api/moderar')
     assert(r.texto.includes(local(78)) && !r.texto.includes(local(77)) && !r.texto.includes('Secreta'))
-    assert.deepEqual(Object.keys(r.json[0]).sort(), ['alias', 'cambiado', 'horario', 'local_id', 'musica', 'ofrece', 'precios', 'usuario'])
+    assert.deepEqual(Object.keys(r.json[0]).sort(), ['alias', 'avisos', 'cambiado', 'horario', 'local_id', 'musica', 'ofrece', 'precios', 'usuario'])
   },
 
   // ---- Direcciones
@@ -345,7 +353,7 @@ const ataques = {
     robada.galletas.set('__Host-sesion', m.galletas.get('__Host-sesion'))
     assert.equal((await m.pide('DELETE', '/api/yo')).estado, 204)
     assert.equal((await robada.pide('GET', '/api/sesion')).json.yo, null)
-    for (const t of ['favoritos', 'rutas', 'aportes', 'sesiones', 'identidades']) assert.equal((await sql(`SELECT count(*) AS n FROM ${t} WHERE usuario = '${m.id}'`))[0].n, 0, t)
+    for (const t of ['favoritos', 'rutas', 'aportes', 'avisos', 'sesiones', 'identidades']) assert.equal((await sql(`SELECT count(*) AS n FROM ${t} WHERE usuario = '${m.id}'`))[0].n, 0, t)
   },
 
   async 'seguir dentro con un móvil robado'() {
@@ -361,7 +369,7 @@ const ataques = {
     const n = await alguien()
     const m = navegador()
     await m.pide('POST', '/api/entrar/correo', { correo: 'pendiente@ejemplo.es' })
-    const tablas = ['usuarios', 'identidades', 'sesiones', 'codigos', 'frenos', 'favoritos', 'rutas', 'aportes']
+    const tablas = ['usuarios', 'identidades', 'sesiones', 'codigos', 'frenos', 'favoritos', 'rutas', 'aportes', 'avisos']
     const todo = JSON.stringify(await Promise.all(tablas.map((t) => sql(`SELECT * FROM ${t}`))))
     for (const x of ['@', 'ejemplo', '"10.', codigoDe('pendiente@ejemplo.es'), n.galletas.get('__Host-sesion'), m.galletas.get('__Host-codigo')]) assert(!todo.includes(x), `está ${x}`)
     for (const { huella } of await sql('SELECT huella FROM sesiones LIMIT 20')) {
@@ -537,7 +545,7 @@ const ataques = {
     const n = await alguien()
     await n.cambia(chiva({ local_id: local(9, '41'), musica: ['electrónica'] }))
     const r = await navegador().pide('GET', '/api/gente/41')
-    assert.deepEqual(r.json, [{ local_id: local(9, '41'), precios: { copa: { p: 10, n: 1 } }, musica: ['electrónica'], oyen: 1, ofrece: [], horario: null, n: 1 }])
+    assert.deepEqual(r.json, [{ local_id: local(9, '41'), precios: { copa: { p: 10, n: 1 } }, musica: ['electrónica'], oyen: 1, ofrece: [], horario: null, abren: 0, n: 1 }])
     const [si, no] = [await navegador().pide('POST', '/api/entrar/correo', { correo: n.correo }), await navegador().pide('POST', '/api/entrar/correo', { correo: 'no.existe@ejemplo.es' })]
     const sin = ({ estado, texto, cabeceras: { date, ...c } }) => ({ estado, texto, c: { ...c, 'set-cookie': c['set-cookie'].map((x) => x.replace(/=[\w-]{43}/, '=')) } })
     assert.deepEqual(sin(si), sin(no))
@@ -563,6 +571,46 @@ const ataques = {
 
 // ---- Estos mueven el reloj o cortan la luz: van al final y de uno en uno
 const deUno = {
+  async 'mentir sobre un garito'() {
+    const [l, otro] = [local(1, '44'), local(2, '44')]
+    const [ana, malo, jefa] = [await alguien(), await alguien(), await alguien({ rol: 'admin' })]
+    const vecinos = await Promise.all([1, 2, 3].map(() => alguien()))
+    // La respuesta de una provincia vale cinco minutos: hay que dejarlos pasar para ver la siguiente
+    const sale = async () => { await api.adelanta(301); return new Map((await navegador().pide('GET', '/api/gente/44')).json.map((r) => [r.local_id, r])) }
+    const avisa = (n, x = l) => n.pide('POST', '/api/avisar', { local_id: x })
+    const avisos = async () => (await jefa.pide('GET', '/api/moderar')).json.filter((a) => a.local_id === l).map((a) => a.avisos)
+    await malo.cambia(chiva({ local_id: l, precios: { copa: 25 }, ofrece: ['lgtbi', 'dj'] }))
+    assert.deepEqual((await sale()).get(l).ofrece, [], 'uno solo no pone etiquetas')
+
+    // Con tres avisos se esconde; con dos, o con tres del mismo, no. Y nadie avisa por adelantado
+    for (const n of [vecinos[0], vecinos[0], vecinos[0], vecinos[1]]) assert.equal((await avisa(n)).estado, 204)
+    assert((await sale()).has(l))
+    for (const n of vecinos) await avisa(n, otro)
+    await avisa(vecinos[2])
+    assert.deepEqual([(await sale()).has(l), await avisos()], [false, [3]])
+    await ana.cambia(chiva({ local_id: l }), chiva({ local_id: otro }))
+    assert.deepEqual([(await sale()).get(l).precios.copa, (await sale()).has(otro)], [{ p: 10, n: 1 }, true], 'lo que se cuenta después sí sale')
+    // Volver a guardarlo lo saca otra vez, pero también se puede volver a avisar
+    await malo.cambia(chiva({ local_id: l, precios: { copa: 26 } }))
+    assert.equal((await sale()).get(l).n, 2)
+    for (const n of vecinos) await avisa(n)
+    assert.equal((await sale()).has(l), false)
+
+    // La jefa lo da por bueno: los mismos ya no lo pueden esconder mientras nadie cuente nada nuevo
+    assert.equal((await jefa.pide('POST', '/api/moderar/bueno', { local_id: l })).estado, 204)
+    for (const n of vecinos) await avisa(n)
+    assert.deepEqual([(await sale()).get(l).n, await avisos()], [2, [0, 0]])
+
+    // Y veta al malo: ni lo dicho ni lo que diga, ni sus avisos, y él no se entera. A otro admin no se le puede
+    await jefa.pide('POST', '/api/moderar/vetar', { usuario: malo.id })
+    await jefa.pide('POST', '/api/moderar/vetar', { usuario: jefa.id })
+    assert.equal((await malo.cambia(chiva({ local_id: l, precios: { copa: 27 } }))).estado, 204)
+    assert.deepEqual([(await sale()).get(l).precios.copa, (await malo.yo()).datos.aportes.length, await avisos()], [{ p: 10, n: 1 }, 1, [0]])
+    await avisa(malo, l)
+    await jefa.cambia(chiva({ local_id: l, precios: { copa: 12 } }))
+    assert.deepEqual([(await sale()).get(l).precios.copa, await avisos()], [{ p: 11, n: 2 }, [0, 0]])
+  },
+
   async 'hacerse pasar por Google'() {
     const malos = [{ aud: 'otra-app' }, { aud: ['cliente-google'] }, { iss: 'https://malo.example' }, { exp: 1 }, { exp: 'mañana' }, { nonce: 'otro' }, { nonce: undefined }, { sub: '' }, { sub: undefined }, { sub: 7 },
       { respuesta: { id_token: undefined } }, { respuesta: { id_token: 'a.b.c' } }, { respuesta: { id_token: 'e30' } }, { respuesta: { id_token: { a: 1 } } }]

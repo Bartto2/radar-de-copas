@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CONCEPTO } from '../lib/frases'
 import { DIAS_CORTOS, escribeHorario, leeHorario, hora } from '../lib/horario'
+import { creible } from '../lib/precio'
 import { CONCEPTOS, MUSICAS, OFERTAS, TECHO, TESTIGOS } from '../lib/tipos'
 import type { Aporte, Concepto, Local } from '../lib/tipos'
 import { Opciones, Ventana } from './Piezas'
@@ -15,8 +16,10 @@ export function leePrecio(t: string): number | undefined | null {
   return Number.isFinite(v) && v >= 0 && v <= PRECIO_MAX ? Math.round(v * 100) / 100 : null
 }
 
-export function Chivato({ l, primeroMusica, mio, va, alGuardar, alBorrar, alCerrar }: {
+export function Chivato({ l, conocidos, primeroMusica, mio, va, alGuardar, alBorrar, alCerrar }: {
   l: Local
+  /** Los sitios con precio de una guía, para notar lo que se sale de lo normal. */
+  conocidos: Local[]
   /** Viene de tocar «¿Qué suena?»: eso va lo primero. */
   primeroMusica: boolean
   mio: Aporte | undefined
@@ -37,7 +40,10 @@ export function Chivato({ l, primeroMusica, mio, va, alGuardar, alBorrar, alCerr
   const [cierra, setCierra] = useState(tramos[0] ? hora(tramos[0].fin) : '')
   const [error, setError] = useState('')
 
-  const raro = CONCEPTOS.find((k) => (leePrecio(precios[k] ?? '') ?? 0) >= TECHO[k])
+  const raro = CONCEPTOS.find((k) => {
+    const v = leePrecio(precios[k] ?? '')
+    return v != null && (v >= TECHO[k] || !creible(l, k, v, conocidos))
+  })
 
   const guarda = () => {
     const leidos: Aporte['precios'] = {}
@@ -67,6 +73,7 @@ export function Chivato({ l, primeroMusica, mio, va, alGuardar, alBorrar, alCerr
       <p className="nota">Lo de casi siempre, no lo de una noche suelta. El techno, el house y el hardcore van en Electrónica.</p>
       <Opciones todas={MUSICAS} puestas={musica} alCambiar={setMusica} />
       <h3>¿Qué tiene?</h3>
+      <p className="nota">A los demás les sale cuando lo digan dos personas. LGTBI+ y accesible, cuando lo digan {TESTIGOS}.</p>
       <Opciones todas={OFERTAS} puestas={ofrece} alCambiar={setOfrece} />
     </>
   )

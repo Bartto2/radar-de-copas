@@ -14,7 +14,7 @@
     {
       "nombre": "Chueca con purpurina",
       "texto": "Mañana te saldrá brillo hasta en el café.",
-      "paradas": [["chicote", "28013"], ["^delirio", "28004"], ["^toni 2", "28004"]]
+      "paradas": [["chicote", "28013"], ["^dlro live$", "28004"], ["^toni 2", "28004"]]
     },
     {
       "nombre": "Mañana hay examen",

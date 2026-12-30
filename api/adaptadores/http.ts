@@ -1,4 +1,4 @@
-import { borraCuenta, cambia, cambiaAlias, gente, retiraAporte, ultimosAportes, yo } from '../casos/datos.ts'
+import { avisa, borraCuenta, cambia, cambiaAlias, daPorBueno, gente, retiraAporte, ultimosAportes, veta, yo } from '../casos/datos.ts'
 import { accesos, entraConCodigo, ESPERA, pideCodigo, quienEs, sal, salDeTodos, SESION, vaA, vuelveDe } from '../casos/entrar.ts'
 import { Frena, NoPasa, NoVale } from '../dominio/errores.ts'
 import { permite } from '../dominio/permisos.ts'
@@ -153,6 +153,8 @@ export const RUTAS = new Map<string, Partial<Record<Metodo, Ruta>>>([
     },
   }],
 
+  ['/api/avisar', { POST: { acceso: 'usuario', alDia: 20, hace: ({ p, cuerpo }, quien) => avisa(p, quien, leeLocal(objeto(cuerpo, 'local_id').local_id)) } }],
+
   ['/api/moderar', { GET: { acceso: 'admin', hace: ({ p }) => ultimosAportes(p) } }],
   ['/api/moderar/retirar', { POST: {
     acceso: 'admin',
@@ -161,6 +163,8 @@ export const RUTAS = new Map<string, Partial<Record<Metodo, Ruta>>>([
       return retiraAporte(p, leeUuid(usuario), leeLocal(local_id))
     },
   } }],
+  ['/api/moderar/bueno', { POST: { acceso: 'admin', hace: ({ p, cuerpo }) => daPorBueno(p, leeLocal(objeto(cuerpo, 'local_id').local_id)) } }],
+  ['/api/moderar/vetar', { POST: { acceso: 'admin', hace: ({ p, cuerpo }) => veta(p, leeUuid(objeto(cuerpo, 'usuario').usuario)) } }],
 ])
 
 async function lee(req: Request): Promise<unknown> {

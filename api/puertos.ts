@@ -30,9 +30,16 @@ export interface Almacen {
   datosDe(usuario: string): Promise<MisDatos>
   aplica(usuario: string, cambios: Cambio[], ahora: number): Promise<void>
 
-  aportesDe(provincia: string, desde: number): Promise<Aporte[]>
+  /** Sin los de los vetados ni los que tengan `avisos` avisos o más de que no son verdad. */
+  aportesDe(provincia: string, desde: number, avisos: number): Promise<(Aporte & { usuario: string })[]>
+  /** Uno por persona y local, y solo si la gente ha contado algo desde el suyo anterior. */
+  avisa(usuario: string, local: string, ahora: number): Promise<void>
   ultimosAportes(cuantos: number): Promise<AporteAjeno[]>
   retiraAporte(usuario: string, local: string): Promise<void>
+  /** Los avisos que tiene ese local dejan de contar. */
+  daPorBueno(local: string): Promise<void>
+  /** Lo suyo deja de contar, también lo que diga después. A un admin no se le veta. */
+  veta(usuario: string): Promise<void>
 
   /** Quita lo caducado. */
   limpia(ahora: number): Promise<void>

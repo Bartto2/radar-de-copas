@@ -8,8 +8,14 @@ Las discotecas, pubs, coctelerías, salas de conciertos y karaokes de España en
 - **Sin cobertura** también abre: guarda en el móvil la app, Madrid y las provincias que visites.
 - **Ficha** con precios, horario, música, enlace para **comprar entradas** y botón a su ficha de **Google Maps**.
 - **Rutas**: las montas, se ordenan para andar menos, dicen lo que cuestan y se comparten con un enlace.
-- **Pecados** (favoritos) y **chivatazos**: cualquiera cuenta lo que le han cobrado. Sale la media del último año sin los disparates: una copa de 30 € o más no cuenta hasta que lo dicen tres personas (`TECHO`, en `api/dominio/tipos.ts`), y con tres o más opiniones se quita lo que pase del doble o no llegue a la mitad de lo normal.
-- **Lo que suele sonar**: también lo pone la gente. Sale lo que repite la mitad de los que opinan o, si no hay acuerdo, lo más repetido (cuatro estilos como mucho). Manda sobre las guías desde tres opiniones. El techno, el house y el hardcore van en «electrónica» (`MUSICAS`, en `api/dominio/tipos.ts`).
+- **Pecados** (favoritos) y **chivatazos**: cualquiera cuenta lo que le han cobrado. Sale la media del último año sin los disparates: una copa de 30 € o más no cuenta hasta que lo dicen tres personas (`TECHO`, en `api/dominio/tipos.ts`), y con tres o más opiniones se quita lo que se vaya de lo normal más de una vez y media.
+- **Lo que suele sonar**: también lo pone la gente. Sale lo que repite la mitad de los que opinan o, si no hay acuerdo, lo más repetido (cuatro estilos como mucho). El techno, el house y el hardcore van en «electrónica» (`MUSICAS`, en `api/dominio/tipos.ts`).
+- **Contra las mentiras** (`api/dominio/resumen.ts`):
+  - Nadie cambia solo lo que ya se sabe: hasta que coinciden tres, la gente únicamente rellena huecos.
+  - Un precio que dicen uno o dos no sale si pasa del doble de lo que cobran los sitios parecidos o no llega a la mitad.
+  - Lo que ofrece un sitio lo tienen que decir dos personas; LGTBI+ y accesible, tres.
+  - A quien los demás pillan mintiendo en tres sitios se le deja de creer en toda la provincia.
+  - Cualquiera con cuenta puede avisar de que algo es mentira. Con tres avisos se esconde hasta que un admin lo mire, en *Yo → Moderar chivatazos*, donde también puede retirarlo o vetar a su autor (para deshacerlo: `UPDATE usuarios SET vetado = 0 WHERE alias = '…'`).
 - **Cuentas** con Google, Apple o correo, y rol de usuario o de admin.
 - **App de Android** para Google Play.
 
@@ -113,7 +119,7 @@ Lo que pide la ficha:
 - **Imágenes**: `android/ficha/`, y el icono, `public/icono-512.png`.
 - **Privacidad**: `https://DOMINIO/privacidad`. **Borrado de la cuenta**: `https://DOMINIO/privacidad#borrar`; también se borra desde la app.
 - **Seguridad de los datos**: se recoge el correo, si se entra con él, y un identificador de usuario, para gestionar la cuenta; y los favoritos, rutas y precios que cuenta cada uno, para que funcione la app. Va cifrado, se puede borrar y no se comparte ni se vende. La ubicación no sale del móvil.
-- **Contenido**: para mayores de 18; habla de alcohol, pero ni lo vende ni anima a beber más. Lo que publica la gente son solo números y opciones cerradas.
+- **Contenido**: para mayores de 18; habla de alcohol, pero ni lo vende ni anima a beber más. Lo que publica la gente son solo números y opciones cerradas, con botón para avisar de lo falso, moderación y veto.
 
 ## Los datos
 
