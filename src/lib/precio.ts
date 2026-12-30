@@ -1,5 +1,6 @@
 import { metros } from './ruta'
-import type { Concepto, Local, Precio, Rango } from './tipos'
+import { TESTIGOS } from './tipos'
+import type { Concepto, Local, Precio, Rango, Tipo } from './tipos'
 
 /** 0 sin precio · 1 barata · 2 normal · 3 pica · 4 duele */
 export type Nivel = 0 | 1 | 2 | 3 | 4
@@ -24,6 +25,29 @@ export function bebida(l: Local): { concepto: Concepto; precio: Precio } | null 
     if (precio) return { concepto, precio }
   }
   return null
+}
+
+/** Si se sabe a cuánto sale beber algo más que una caña. */
+export const cantaCopa = (l: Local) => Boolean(l.precios.copa || l.precios.coctel)
+
+/** Si su precio vale de referencia para los de al lado: es de una guía o lo dicen los suficientes. */
+export const daEjemplo = (l: Local) => {
+  const p = l.precios.copa ?? l.precios.coctel
+  return p !== undefined && (p.origen === 'guia' || (p.votos ?? 0) >= TESTIGOS)
+}
+
+/** Lo que suelen cobrar los de cada tipo que se saben, sin contar Baleares. De los karaokes no se sabe ninguno: van como un pub. Lo vigila publicados.test.ts. */
+export const COPA_NORMAL: Record<Tipo, number> = { discoteca: 11, pub: 8, cocteleria: 15, directo: 10, karaoke: 8 }
+
+/**
+ * A cuánto estará la copa donde no se sabe: la mediana de los cinco del mismo tipo más cercanos (`cobran`, a menos de 20 km)
+ * o, si no hay al menos dos, lo normal en los de su tipo. `cerca` dice cuál de las dos.
+ */
+export function copaEstimada(l: Local, cobran: Local[]): { precio: number; cerca: boolean } {
+  const xs = cobran.flatMap((v) => (v.tipo === l.tipo && daEjemplo(v) ? [{ p: medio((v.precios.copa ?? v.precios.coctel)!), m: metros([v.lon, v.lat], [l.lon, l.lat]) }] : []))
+    .filter((x) => x.m < 20_000).sort((a, b) => a.m - b.m).slice(0, 5).map((x) => x.p).sort((a, b) => a - b)
+  const n = xs.length
+  return n < 2 ? { precio: COPA_NORMAL[l.tipo], cerca: false } : { precio: Math.round((xs[(n - 1) >> 1] + xs[n >> 1]) / 2), cerca: true }
 }
 
 export function nivel(l: Local): Nivel {
@@ -57,8 +81,14 @@ export function loNormal(l: Local, conceptos: Concepto[], todos: Local[]): { con
   return null
 }
 
-/** Si un precio que solo dicen uno o dos puede ser verdad: no llega al doble de lo que suelen cobrar ni se queda en menos de la mitad. Entrar barato o gratis sí se cree. */
+/** Un precio corriente de cada cosa, solo para pillar disparates donde no hay con qué comparar. No se enseña. */
+const CORRIENTE: Record<Exclude<Concepto, 'copa' | 'coctel'>, number> = {
+  entrada: 15, cerveza: 4, chupito: 3, refresco: 4, agua: 3, cachimba: 20, botella: 120, guardarropa: 2,
+}
+
+/** Si un precio que solo dicen uno o dos puede ser verdad: no pasa del doble de lo que suelen cobrar ni se queda en menos de la mitad. Entrar barato o gratis sí se cree. */
 export function creible(l: Local, concepto: Concepto, precio: number, conocidos: Local[]): boolean {
-  const normal = loNormal(l, [concepto], conocidos)
-  return !normal || (precio <= normal.rango[1] * 2 && (concepto === 'entrada' || precio >= normal.rango[0] / 2))
+  const uno = (v: number): Rango => [v, v]
+  const [min, max] = concepto === 'copa' || concepto === 'coctel' ? uno(copaEstimada(l, conocidos).precio) : loNormal(l, [concepto], conocidos)?.rango ?? uno(CORRIENTE[concepto])
+  return precio <= max * 2 && (concepto === 'entrada' || precio >= min / 2)
 }

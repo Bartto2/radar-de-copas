@@ -54,6 +54,7 @@ export function Chivato({ l, conocidos, primeroMusica, mio, va, alGuardar, alBor
     }
     const horario = escribeHorario(dias, abre, cierra)
     if (!horario && (dias.some(Boolean) || abre || cierra)) return setError('Al horario le falta algo: marca los días y pon las dos horas.')
+    if (horario && abre === cierra) return setError('¿Abre y cierra a la misma hora? Repásalo, que igual vas fino.')
     if (!Object.keys(leidos).length && !musica.length && !ofrece.length && !horario) return setError('Suelta algo, aunque sea lo que cuesta la caña.')
     alGuardar({ local_id: l.id, precios: leidos, musica, ofrece, horario })
   }
@@ -90,7 +91,7 @@ export function Chivato({ l, conocidos, primeroMusica, mio, va, alGuardar, alBor
       <p className="nota">
         {va === 'publico' ? 'Se publica sin tu nombre, junto a lo que digan los demás.'
           : va === 'espera' ? 'Se queda en tu móvil hasta que entres en tu cuenta; entonces se publica, sin tu nombre.'
-          : 'De momento se queda en tu móvil: las cuentas aún no están abiertas.'} Rellena solo lo que sepas.
+          : 'De momento se queda en tu móvil: las cuentas aún no están abiertas.'} Rellena solo lo que sepas: al soltarlo aceptas las <a href="./privacidad.html#normas" target="_blank" rel="noreferrer">normas</a>.
       </p>
       {primeroMusica && <>{musicaYDemas}<h3>¿Cuánto cobran?</h3></>}
       <div className="precios-campos">{PRIMEROS.map(campo)}</div>

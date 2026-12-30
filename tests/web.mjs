@@ -68,7 +68,7 @@ const pruebas = {
     })
     await p.evaluate((id) => { location.hash = `/g/${id}` }, mudo)
     await p.getByText('En Google: no conocemos su taquilla').waitFor()
-    assert.match(await p.locator('.cuenta').innerText(), /En puerta o gratis\s+Suele costar \d+–\d+ €[^]*sitios parecidos de por aquí/)
+    assert.match(await p.locator('.cuenta').innerText(), /En puerta o gratis\s+No lo sabemos\. Si cobran, suele ser \d+–\d+ €\s+Copa\s+Unos \d+ €\s+Es una estimación[^]*sitios parecidos de por aquí/)
   },
 
   async 'busca sin tildes por local, barrio y ciudad'({ abre }) {
@@ -84,6 +84,12 @@ const pruebas = {
     await p.locator('.tarjeta', { hasText: 'Cádiz' }).first().waitFor()
     await p.getByRole('searchbox').fill('zzqqxx')
     await p.getByText('Ni el portero lo conoce').waitFor()
+    // El pueblo de al lado va antes que los tocayos de otra provincia, y con una falta también sale
+    const primero = await abre()
+    for (const [busco, sale] of [['alcala', 'Alcalá de Henares'], ['pozuelo', 'Pozuelo de Alarcón'], ['torrejon', 'Torrejón de Ardoz'], ['torejon', 'Torrejón de Ardoz']]) {
+      await primero.getByRole('searchbox').fill(busco)
+      await primero.waitForFunction((s) => document.querySelector('.sitios b')?.innerText === s, sale)
+    }
   },
 
   async 'filtra por entrada, copa, tipo, zona y música'({ abre }) {
@@ -104,8 +110,22 @@ const pruebas = {
     await v.getByRole('button', { name: /^Ver/ }).click()
     await p.locator('.tarjeta').first().waitFor()
     for (const t of await p.locator('.tarjeta .tique').allInnerTexts()) assert(t === 'Gratis' || parseFloat(t) <= 15, t)
-    assert.equal(await p.locator('.tarjeta .tique').count(), await p.locator('.tarjeta').count(), 'todos dicen su entrada')
+    // La que no se sabe puede ser gratis: sale también, detrás de las que sí, y con «Precio seguro» no
+    const deQue = () => p.locator('.tarjeta .precios > span:first-child').evaluateAll((xs) => xs.map((x) => (x.querySelector('.tique') ? 'sabe' : x.innerText.replace(/\s+/g, ' '))))
+    const entradas = await deQue()
+    assert.equal(entradas[0], 'sabe')
+    assert(entradas.slice(entradas.findLastIndex((x) => x === 'sabe') + 1).every((x) => x === 'Entrada En puerta o gratis'), entradas.join())
     await chip('Entrada hasta 15 €').click()
+    await v.getByRole('slider').fill('0')
+    await v.getByText('Donde no sabemos la entrada pone «En puerta o gratis»').waitFor()
+    const gratis = await baja(baratos)
+    assert(gratis > 100, `${gratis} gratis o en puerta`)
+    await v.getByRole('button', { name: 'Precio seguro' }).click()
+    assert(await baja(gratis) < 100)
+    await v.getByRole('button', { name: /^Ver/ }).click()
+    await p.waitForFunction(() => [...document.querySelectorAll('.tarjeta')].every((t) => /^(Gratis|0–)/.test(t.querySelector('.tique')?.innerText)))
+    await chip('Entrada gratis').click()
+    await v.getByRole('button', { name: 'Precio seguro' }).click()
     await v.getByRole('button', { name: 'Quitar' }).click()
     assert.equal(await v.getByRole('slider').inputValue(), '45', 'en el tope, da igual')
     await v.getByRole('button', { name: 'Cerrar' }).click()
@@ -113,7 +133,11 @@ const pruebas = {
     await chip('Copa').click()
     await v.getByRole('slider').fill('10')
     const copas = await baja(todos)
-    assert(copas > 2 && copas < todos)
+    assert(copas > 100 && copas < todos, `${copas} con copa de hasta 10 €, estimadas incluidas`)
+    await v.getByRole('button', { name: /^Ver/ }).click()
+    await p.locator('.tarjeta', { hasText: /unos \d+ €/ }).first().waitFor()
+    for (const t of await p.locator('.tarjeta').allInnerTexts()) assert(+(/unos (\d+) €/.exec(t)?.[1] ?? 0) <= 10, t)
+    await chip('Copa hasta 10 €').click()
     await v.getByRole('button', { name: 'Quitar' }).click()
     await v.getByRole('button', { name: 'Cerrar' }).click()
 
@@ -223,7 +247,7 @@ const pruebas = {
       return p.locator('.ficha .nota', { hasText: frase }).innerText()
     }
     assert.match(await nota(mudos[0], 'En la Comunidad de Madrid'), /una discoteca a las 05:30; los viernes, sábados y vísperas, a las 03:30 y las 06:00/)
-    assert.match(await p.locator('.cuenta').innerText(), /En otras zonas \d+–\d+ €[^]*sitios parecidos de otras zonas/)
+    assert.match(await p.locator('.cuenta').innerText(), /en otras zonas es \d+–\d+ €[^]*sitios parecidos de otras zonas/)
     assert.match(await nota(mudos[1], 'En Andalucía'), /como tarde a las 03:00 y una discoteca a las 06:00/)
     assert.match(await p.locator('.estado').innerText(), /Hoy, hasta las 07:00 como mucho/) // noche del viernes
     assert.match(await nota(mudos[2], 'Próximamente: nadie'), /confirmado\.$/) // de Castilla-La Mancha no se afirma nada
@@ -235,7 +259,7 @@ const pruebas = {
     await p.getByText('Horario sin confirmar').first().waitFor()
     await p.locator('.estado', { hasText: 'Hoy, hasta las 06:00 como mucho' }).waitFor() // noche del viernes
     await p.locator('.asa').click()
-    assert.match(await p.locator('.ficha .cuenta').innerText(), /Entrada\s+En puerta o gratis\s+No nos consta el precio\s+Copa\s+Próximamente/)
+    assert.match(await p.locator('.ficha .cuenta').innerText(), /Entrada\s+En puerta o gratis\s+No lo sabemos\.\s+Copa\s+Unos \d+ €\s+Es una estimación/)
     const nota = p.locator('.ficha .nota', { hasText: 'consta como café espectáculo' })
     assert.match(await nota.innerText(), /cierra como tarde a las 05:30\. Media hora más los viernes/)
     assert.match(await nota.getByRole('link', { name: 'censo de Madrid' }).getAttribute('href'), /^https:\/\/datos\.madrid\.es\//)
@@ -248,13 +272,25 @@ const pruebas = {
     assert(await p.locator('.tarjeta', { hasText: 'hasta las 06:00 como mucho' }).count() > 0)
   },
 
+  async 'un pueblo que no tiene lo que pides no es un pueblo que no exista'({ abre }) {
+    const p = await abre()
+    await p.locator('.chips').getByRole('button', { name: 'Tipo' }).click()
+    await p.getByRole('dialog').getByRole('button', { name: 'Karaokes' }).click()
+    await p.getByRole('dialog').getByRole('button', { name: /^Ver/ }).click()
+    await p.getByRole('button', { name: 'Barrios', exact: true }).click()
+    await p.getByRole('searchbox', { name: 'Buscar barrio' }).fill('torrejon de velasco')
+    await p.getByText('Por ahí no hay nada con los filtros que has puesto.').waitFor()
+    await p.getByRole('button', { name: 'Quitar filtros' }).click()
+    await p.getByRole('button', { name: /^Torrejón de Velasco/ }).waitFor()
+  },
+
   async 'los barrios llevan a sus locales y se ordenan por precio'({ abre }) {
     const p = await abre('#/barrios')
     await p.getByRole('searchbox', { name: 'Buscar barrio' }).fill('justicia') // por su nombre oficial
     await p.getByRole('button', { name: /^Chueca/ }).click()
     await p.locator('.cabecera h2', { hasText: 'Chueca' }).waitFor()
     await p.getByRole('button', { name: 'Más baratos' }).click()
-    assert.doesNotMatch(await p.locator('.tarjeta').first().innerText(), /Próximamente/)
+    assert.match(await p.locator('.tarjeta').first().innerText(), /(Entrada|Copa|Cóctel|Cerveza)\s+(Gratis|\d)/) // primero los que se saben
     assert(await p.locator('.tarjeta').evaluateAll((ts) => ts.every((t) => t.innerText.includes('Chueca'))))
     await p.getByRole('button', { name: 'Barrios', exact: true }).click()
     await p.getByRole('button', { name: 'Barcelona', exact: true }).click()
@@ -388,7 +424,7 @@ const pruebas = {
     await p.getByRole('button', { name: 'Cambiar mi chivatazo' }).click()
     assert.equal(await p.getByRole('textbox', { name: 'Copa' }).inputValue(), '9,5')
     await p.getByRole('button', { name: 'Retirarlo' }).click()
-    assert.match(await p.locator('.cuenta').innerText(), /Copa\s+Próximamente/)
+    assert.match(await p.locator('.cuenta').innerText(), /Copa\s+Unos \d+ €/)
   },
 
   async 'quien sabe lo que suena lo dice, y en el buscador el techno es electrónica'({ abre }) {
@@ -740,7 +776,7 @@ const pruebas = {
     await p.getByRole('button', { name: 'Vetar a Otro' }).click()
     await p.getByRole('button', { name: 'Sí, vetar' }).click()
     await p.getByText('Vetado. Que mienta a otro.').waitFor()
-    assert.equal(await p.locator('.moderar').count(), 2)
+    assert.equal(await p.locator('.moderar').count(), 3)
     await p.locator('.moderar', { hasText: 'Gamberro' }).getByRole('button', { name: 'Retirar este chivatazo' }).click()
     await p.getByText('Chivatazo retirado.').waitFor()
     assert.equal((await api.sql('SELECT * FROM aportes WHERE usuario = (SELECT id FROM usuarios WHERE alias = \'Gamberro\')')).length, 0)
@@ -752,6 +788,16 @@ const pruebas = {
     await p.getByText('Cuenta borrada').waitFor()
     await p.getByRole('link', { name: 'Entrar con Google' }).waitFor()
     assert.equal((await api.sql("SELECT * FROM identidades WHERE sujeto = 'jefa'")).length, 0)
+  },
+
+  async 'uno solo no le sube el precio a nadie, y a quien lo intenta se le dice'({ abre }) {
+    const p = await abre(`#/g/${odiado}`)
+    await p.locator('.asa').click()
+    await p.locator('.ficha', { hasText: 'Cerveza4 €' }).waitFor() // lo suyo ha llegado, pero solo sale lo que se cree
+    assert.match(await p.locator('.cuenta').innerText(), /Copa\s+Unos \d+ €\s+Es una estimación/)
+    await p.getByRole('button', { name: /Chívate/ }).first().click()
+    await p.getByRole('textbox', { name: 'Copa' }).fill('29,99')
+    await p.getByText('Se guarda, pero a los demás no les sale').waitFor()
   },
 
   async 'la página de privacidad explica cómo borrar la cuenta'({ abre }) {
@@ -831,11 +877,15 @@ const estatica = await preview({ appType: 'mpa', logLevel: 'error', build: { out
 const sola = estatica.resolvedUrls.local[0]
 const api = await arranca({ puerto: 5302, web: outDir })
 // Lo que ya había contado la gente
-const gruta = JSON.parse(readFileSync(join(outDir, 'datos/28.json'))).locales.find((l) => l[1] === 'Gruta77')[0]
-for (const [i, [alias, copa]] of [['Uno', 10], ['Otro', 11], ['Gamberro', 900]].entries()) {
+const deMadrid = JSON.parse(readFileSync(join(outDir, 'datos/28.json')))
+const gruta = deMadrid.locales.find((l) => l[1] === 'Gruta77')[0]
+/** Un pub del que no se sabe nada y al que uno solo le sube la copa por odio. */
+const odiado = deMadrid.locales.find((l) => l[2] === 1 && !deMadrid.fichas[l[0]])[0]
+for (const [i, [alias, copa]] of [['Uno', 10], ['Otro', 11], ['Gamberro', 900], ['Envidioso']].entries()) {
   await api.sql(`INSERT INTO usuarios (id, alias, creado) VALUES ('aaaaaaaa-0000-4000-8000-00000000000${i}', '${alias}', 0)`)
-  await api.sql(`INSERT INTO aportes VALUES ('aaaaaaaa-0000-4000-8000-00000000000${i}', '${gruta}', '{"copa":${copa}}', '["metal y punk"]', '[]', NULL, ${Date.now()})`)
+  if (copa) await api.sql(`INSERT INTO aportes (usuario, local_id, precios, musica, ofrece, horario, cambiado) VALUES ('aaaaaaaa-0000-4000-8000-00000000000${i}', '${gruta}', '{"copa":${copa}}', '["metal y punk"]', '[]', NULL, ${Date.now()})`)
 }
+await api.sql(`INSERT INTO aportes (usuario, local_id, precios, musica, ofrece, horario, cambiado) VALUES ('aaaaaaaa-0000-4000-8000-000000000003', '${odiado}', '{"copa":29.99,"cerveza":4}', '[]', '[]', NULL, ${Date.now()})`)
 const navegador = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 let mal = 0
 

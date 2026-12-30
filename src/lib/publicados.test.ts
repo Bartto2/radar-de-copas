@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { leeHorario } from './horario'
+import { COPA_NORMAL } from './precio'
 import { CENSO, CONCEPTOS, MUSICAS, OFERTAS, TIPOS } from './tipos'
 import type { Ficha } from './tipos'
 
@@ -38,6 +39,15 @@ it('cada local tiene lo suyo y cae en su provincia', () => {
   expect(malos((_, d) => !d[2] || esWeb(d[2]))).toEqual([])
   expect(malos((l, d) => (l[6] ? leeHorario(l[6]).length > 0 && d[6] >= 2021 : !d[6]))).toEqual([]) // y de qué año es
   expect(malos((l) => [...(l[7] || [])].every((m) => MUSICAS.includes(m)) && [...(l[8] || [])].every((o) => OFERTAS.includes(o)))).toEqual([])
+})
+it('la copa normal de cada tipo es la que cobran los que se saben', () => {
+  for (const [i, tipo] of TIPOS.entries()) {
+    const xs = provincias.filter(([c]) => c !== '07').flatMap(([, { locales: ls, fichas }]) => ls.flatMap((l: any[]) => {
+      const p = l[2] === i && (fichas[l[0]]?.precios?.copa ?? fichas[l[0]]?.precios?.coctel)
+      return p ? [(p[0] + p[1]) / 2] : []
+    })).sort((a, b) => a - b)
+    if (xs.length > 2) expect(Math.abs(xs[xs.length >> 1] - COPA_NORMAL[tipo]), tipo).toBeLessThanOrEqual(2)
+  }
 })
 it('el censo solo habla de Madrid y de casi toda su noche', () => {
   const madrid = provincias.find(([c]) => c === '28')![1]

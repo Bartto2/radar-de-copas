@@ -3,7 +3,7 @@
 Las discotecas, pubs, coctelerías, salas de conciertos y karaokes de España en un mapa de neón, pensado para el móvil. Cada local lleva su cóctel con el precio de la **entrada** y el de la **copa**; cuanto más lleno y más rojo, más duele.
 
 - **Mapa por barrios**: 22.000 locales; todo Madrid, con sus barrios por el nombre de la noche (Malasaña, Chueca, Huertas…).
-- **Filtros** por precio de la entrada y de la copa, tipo, zona (varias a la vez), música y lo que ofrece el local.
+- **Filtros** por precio de la entrada y de la copa, tipo, zona (varias a la vez), música y lo que ofrece el local. Donde no consta la entrada pone «En puerta o gratis» y sale también al pedir gratis; donde no consta la copa se estima con los sitios parecidos más cercanos («unos 8 €») y se filtra por ella. Con «Precio seguro» solo salen los que se saben.
 - **Abiertos por aquí**: un botón saca los que están abiertos ahora en el trozo de mapa que estás mirando.
 - **Sin cobertura** también abre: guarda en el móvil la app, Madrid y las provincias que visites.
 - **Ficha** con precios, horario, música, enlace para **comprar entradas** y botón a su ficha de **Google Maps**.
@@ -12,10 +12,10 @@ Las discotecas, pubs, coctelerías, salas de conciertos y karaokes de España en
 - **Lo que suele sonar**: también lo pone la gente. Sale lo que repite la mitad de los que opinan o, si no hay acuerdo, lo más repetido (cuatro estilos como mucho). El techno, el house y el hardcore van en «electrónica» (`MUSICAS`, en `api/dominio/tipos.ts`).
 - **Contra las mentiras** (`api/dominio/resumen.ts`):
   - Nadie cambia solo lo que ya se sabe: hasta que coinciden tres, la gente únicamente rellena huecos.
-  - Un precio que dicen uno o dos no sale si pasa del doble de lo que cobran los sitios parecidos o no llega a la mitad.
-  - Lo que ofrece un sitio lo tienen que decir dos personas; LGTBI+ y accesible, tres.
-  - A quien los demás pillan mintiendo en tres sitios se le deja de creer en toda la provincia.
-  - Cualquiera con cuenta puede avisar de que algo es mentira. Con tres avisos se esconde hasta que un admin lo mire, en *Yo → Moderar chivatazos*, donde también puede retirarlo o vetar a su autor (para deshacerlo: `UPDATE usuarios SET vetado = 0 WHERE alias = '…'`).
+  - Un precio que dicen uno o dos no sale si pasa del doble de lo que cobran los sitios parecidos o no llega a la mitad. Si dos no se parecen, vale el barato; si hay empate, ninguno.
+  - Lo que ofrece un sitio lo tienen que decir dos personas; LGTBI+ y accesible, tres y al menos una de cada cuatro.
+  - A quien los demás pillan mintiendo en tres sitios, y en un tercio de los suyos, se le deja de creer en toda la provincia.
+  - Cualquiera con cuenta puede avisar de que algo es mentira. Con tres avisos se esconde, aunque lo retoque, hasta que un admin lo mire, en *Yo → Moderar chivatazos*, donde también puede retirarlo o vetar a su autor (para deshacerlo: `UPDATE usuarios SET vetado = 0 WHERE alias = '…'`).
 - **Cuentas** con Google, Apple o correo, y rol de usuario o de admin.
 - **App de Android** para Google Play.
 
@@ -136,7 +136,7 @@ Lo que pide la ficha:
 
 Si no se sabe el horario de un local de Madrid, la ficha dice a qué hora tiene que cerrar como tarde, según lo que es en el censo y la [Orden de 21 de abril de 2022](https://www.bocm.es/boletin/CM_Orden_BOCM/2022/04/29/BOCM-20220429-10.PDF). En el resto de España, dice lo que manda la norma de su comunidad (`NORMAS`, en `src/lib/horario.ts`); faltan Baleares, Cantabria, Castilla-La Mancha, Extremadura, La Rioja, Navarra, Ceuta y Melilla.
 
-Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licencia ODbL. Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe un precio, la ficha dice «Próximamente» (o «En puerta o gratis» si es la entrada) y, aparte, lo que suelen cobrar los sitios del mismo tipo de los que sí se sabe: no se inventa ninguno. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
+Como mezcla datos de OpenStreetMap, lo que hay en `public/datos/` va con licencia ODbL. Los precios son **orientativos** y cambian con la noche y la fiesta. Si no se sabe la entrada, la ficha dice «En puerta o gratis» y lo que suelen cobrar los sitios del mismo tipo de los que sí se sabe; la copa que no se sabe sale como «unos 8 €», y dice que es una estimación. No se copia nada de Google Maps, porque sus condiciones no lo permiten; se enlaza.
 
 `public/datos/` va partido por provincias para que el móvil solo baje lo que mira: `28.json` (lo del mapa y la lista), `28-d.json` (lo que solo sale en la ficha) y `28-b.json` (polígonos de los barrios) son Madrid, con el código del INE; `espana.json` es el índice y `cambios.json`, lo nuevo y lo que ya no está. El identificador de cada local empieza por su provincia.
 

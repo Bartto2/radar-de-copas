@@ -193,7 +193,7 @@ input[type=search]::-webkit-search-cancel-button { display: none; }
 .precios > span { display: flex; align-items: center; gap: 7px; }
 .precios b { color: var(--nivel); font-size: 15.5px; white-space: nowrap; }
 .precios .tique { font-size: 14px; }
-.precios .mudo { color: var(--lila); font-weight: 600; font-size: 14px; }
+.precios .mudo { max-width: 84px; color: var(--lila); font-weight: 600; font-size: 14px; line-height: 1.2; text-align: right; }
 .lista .mas { padding: 18px; text-align: center; color: var(--apagado); }
 .vacio { padding: 22px 0; display: grid; gap: 8px; justify-items: start; }
 .vacio h3 { margin: 0; font: 400 24px/1.15 var(--neon); color: #ffe6f1; }

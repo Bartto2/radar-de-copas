@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { api, RUTAS } from './adaptadores/http.ts'
+import { gente } from './casos/datos.ts'
 import { NoVale } from './dominio/errores.ts'
 import { permite } from './dominio/permisos.ts'
 import { buzon, persona, leeAlias, leeCambio, leeCambios, leeCodigo, leeCorreo, leeLocal, leeToken, leeUuid, objeto } from './dominio/reglas.ts'
@@ -32,7 +33,7 @@ describe('la arquitectura', () => {
   it('ninguna orden de la base de datos lleva nada pegado', () => {
     const d1 = readFileSync(new URL('./adaptadores/d1.ts', import.meta.url), 'utf8')
     const pegado = [...new Set([...d1.matchAll(/`[^`]*?\$\{([^}]+)\}/g)].map((m) => m[1]))]
-    expect(pegado).toEqual(['AVISOS', 'provincia', 'tabla']) // un trozo de orden fijo, escrito ahí; un valor, que no es una orden, y una lista también escrita ahí
+    expect(pegado.sort()).toEqual(['AVISOS', 'provincia', 'tabla']) // un trozo de orden fijo, escrito ahí; un valor, que no es una orden, y una lista también escrita ahí
   })
 })
 
@@ -47,6 +48,8 @@ describe('los permisos', () => {
       'GET /api/entrar/apple', 'GET /api/entrar/apple/vuelta', 'GET /api/entrar/google', 'GET /api/entrar/google/vuelta', 'GET /api/sesion',
       'POST /api/entrar/codigo', 'POST /api/entrar/correo',
     ])
+    expect([...RUTAS].flatMap(([camino, m]) => Object.entries(m).filter(([, r]) => r.acceso === 'admin').map(([metodo]) => `${metodo} ${camino}`)).sort())
+      .toEqual(['GET /api/moderar', 'POST /api/moderar/bueno', 'POST /api/moderar/retirar', 'POST /api/moderar/vetar'])
   })
 })
 
@@ -112,6 +115,7 @@ describe('lo que llega de fuera', () => {
 
   it('sabe qué correos llegan al mismo buzón', () => {
     for (const de of [buzon, persona]) expect(['a.n.a+1@gmail.com', 'ana@googlemail.com', 'ana@gmail.com'].map(de)).toEqual(Array(3).fill('ana@gmail.com'))
+    expect(['Ana.b+1@hotmail.es', 'ana.b+x+y@icloud.com', 'ana.b+1@hotmail.es.malo.com'].map((c) => persona(c.toLowerCase()))).toEqual(['ana.b@hotmail.es', 'ana.b@icloud.com', 'ana.b+1@hotmail.es.malo.com'])
     // En otro sitio, ana+1 puede ser otra persona: si fueran la misma cuenta, entraría en la de Ana
     expect([buzon('a.na+1@ejemplo.es'), persona('a.na+1@ejemplo.es')]).toEqual(['a.na@ejemplo.es', 'a.na+1@ejemplo.es'])
   })
@@ -141,6 +145,7 @@ describe('el resumen de lo que cuenta la gente', () => {
     expect(suena(['pop'], [], ['pop', 'rock'], ['pop'])).toEqual([['pop'], 3])
     expect(suena(['pop'], ['pop'], ['rock'], ['indie'], ['latina'])).toEqual([['pop'], 5])
     expect(suena(['pop'], ['rock'], ['indie'])).toEqual([['indie', 'pop', 'rock'], 3])
+    expect(suena(['pop', 'rock'], ['pop', 'rock'], ['pop'])[0]).toEqual(['pop', 'rock'])
     expect((suena([...MUSICAS])[0] as string[]).length).toBe(MAX_SUENA) // quien lo marca todo no dice nada
   })
   it('lo que ofrece lo tienen que decir dos, y lo que es para bromas, tres', () => {
@@ -148,14 +153,19 @@ describe('el resumen de lo que cuenta la gente', () => {
     expect(ofrece(['lgtbi', 'dj'])).toEqual([])
     expect(ofrece(['lgtbi', 'dj', 'accesible'], ['lgtbi', 'dj', 'accesible'])).toEqual(['dj'])
     expect(ofrece(['lgtbi'], ['lgtbi'], ['lgtbi', 'accesible'])).toEqual(['lgtbi'])
+    expect(ofrece(['dj'], ['dj'], ['karaoke'], ['karaoke'])).toEqual(['dj', 'karaoke'])
+    expect(ofrece(...Array(3).fill(['lgtbi', 'dj']), ...Array(9).fill([]))).toEqual(['dj', 'lgtbi']) // quien calla no lleva la contraria…
+    expect(ofrece(...Array(3).fill(['lgtbi', 'dj']), ...Array(10).fill([]))).toEqual(['dj']) // …salvo que sean muchos y sea para bromas
     expect(ofrece(['lgtbi'], ['lgtbi'], ['lgtbi'], ['dj'], ['dj'], ['dj'], ['dj'])).toEqual(['dj']) // tres graciosos contra cuatro
   })
   it('dice cuántos dan el mismo horario', () => {
     const [a, b] = ['Fr 23:00-06:00', 'Sa 23:00-06:00']
     expect(resume(L, [a, b, b].map((horario) => de({ horario })))).toMatchObject({ horario: b, abren: 2 })
     expect(resume(L, [de({})])).toMatchObject({ horario: null, abren: 0 })
+    const parecidos = ['Fr 23:00-05:00', 'Fr 23:30-06:00', 'Fr 23:00-05:30', 'Fr 24:00-30:00']
+    expect(resume(L, [b, b, b, ...parecidos].map((horario) => de({ horario })))).toMatchObject({ horario: null, abren: 0 }) // tres compinchados no mandan
   })
-  it('a quien miente por costumbre no se le cree en ningún sitio', () => {
+  it('a quien miente por costumbre no se le cree en ningún sitio de esa provincia', () => {
     const sitios = ['28aaaaaaaaa1', '28aaaaaaaaa2', '28aaaaaaaaa3', '28aaaaaaaaa4']
     const dice = (usuario: string, copa: number, cuales = sitios) => cuales.map((local_id) => ({ ...de({ precios: { copa } }), local_id, usuario }))
     const quedan = (...xs: ReturnType<typeof dice>[]) => [...new Set(deFiar(xs.flat()).map((a) => a.usuario))].join('')
@@ -167,17 +177,37 @@ describe('el resumen de lo que cuenta la gente', () => {
     expect(quedan(...verdad.slice(0, 2), dice('z', 25))).toBe('abz') // dos no bastan para desmentir a nadie
     const muchos = Array.from({ length: 4 }, (_, i) => `28ccccccccc${i}`)
     expect(quedan(...verdad, dice('z', 25), ...['a', 'b', 'c', 'z'].map((u) => dice(u, 10, muchos)))).toBe('abcz') // acierta tantas como falla
+    expect(quedan(...verdad, dice('z', 20))).toBe('abcz') // el doble justo aún no es mentir
+    // Tres compinchados no echan a quien ha contado muchos sitios, y si van empatados no se echa a nadie
+    expect(quedan(dice('a', 10, [...sitios.slice(0, 3), ...muchos, '28ddddddddd1', '28ddddddddd2', '28ddddddddd3']), dice('x', 25), dice('y', 25), dice('z', 25))).toBe('axyz')
+    expect(quedan(...verdad, dice('x', 25), dice('y', 25), dice('z', 25))).toBe('abcxyz')
+    expect(quedan(...verdad, dice('y', 25), dice('z', 25))).toBe('abc') // dos contra tres, sí
+    const varios = (usuario: string, cerveza: number) => sitios.map((local_id) => ({ ...de({ precios: { copa: 10, cerveza } }), local_id, usuario }))
+    expect(quedan(varios('a', 5), varios('b', 5), varios('c', 5), varios('z', 15))).toBe('abc') // acertar en la copa no tapa la cerveza
+  })
+  it('lo de un año, sin quien miente por costumbre', async () => {
+    const sitios = [1, 2, 3].map((i) => `28aaaaaaaaa${i}`)
+    const todos = Object.entries({ a: 10, b: 10, c: 10, z: 25 }).flatMap(([usuario, copa]) => sitios.map((local_id) => ({ ...de({ precios: { copa } }), local_id, usuario })))
+    const pedido: unknown[] = []
+    const p = { ahora: () => 1e12, almacen: { aportesDe: async (...x: unknown[]) => { pedido.push(...x); return todos } } } as unknown as Puertos
+    expect((await gente(p, '28')).map((r) => [r.local_id, r.n])).toEqual(sitios.map((s) => [s, 3]))
+    expect(pedido).toEqual(['28', 1e12 - 365 * 86400_000, 3])
   })
   it('los disparates no cuentan, salvo que lo digan tres', () => {
     const copa = (...xs: number[]) => resume(L, xs.map((x) => de({ precios: { copa: x } }))).precios.copa
     expect(copa(1000)).toBeUndefined()
     expect(copa(30, 50)).toBeUndefined()
     expect(copa(10, 1000)).toEqual({ p: 10, n: 1 })
+    expect(copa(10, 29)).toEqual({ p: 10, n: 1 }) // uno contra uno, el barato
+    expect(copa(10, 20)).toEqual({ p: 15, n: 2 })
+    expect(copa(10, 10, 15, 20)).toEqual({ p: 11.67, n: 3 })
+    for (const mitad of [2, 3, 4]) expect(copa(...Array(mitad).fill(10), ...Array(mitad).fill(24))).toBeUndefined() // empate: manda la guía
     expect(copa(32, 35, 38)).toEqual({ p: 35, n: 3 }) // si es verdad, sale
     expect(copa(10, 11, 12, 25, 1)).toEqual({ p: 11, n: 3 })
     expect(copa(10, 10, 15)).toEqual({ p: 11.67, n: 3 }) // justo una vez y media: cuenta
     expect(copa(10, 10, 15.1)).toEqual({ p: 10, n: 2 }) // un poco más, ya no
     expect(copa(10, 10, 11, 9, 900, 900, 900)).toEqual({ p: 10, n: 4 }) // tres graciosos contra cuatro
+    expect(resume(L, [0, 15].map((entrada) => de({ precios: { entrada } }))).precios.entrada).toBeUndefined() // 7,50 € no los cobra nadie
     expect(resume(L, [de({ precios: { entrada: 0 } }), de({ precios: { entrada: 0 } }), de({ precios: { entrada: 15 } })]).precios.entrada).toEqual({ p: 0, n: 2 })
   })
 })

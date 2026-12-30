@@ -89,10 +89,14 @@ export function leeCambios(cambios: unknown): Cambio[] {
   return cambios.map(leeCambio)
 }
 
-/** Con puntos o +algo, en Gmail es la misma persona, así que es una sola cuenta. En otros sitios podría ser de otro. */
+/** Correos en los que nadie puede registrarse con un «+», así que ana+1 es siempre Ana. */
+const CON_MAS = /^((hotmail|outlook|live)\.(com|es)|(icloud|me|mac)\.com|proton\.me|protonmail\.com)$/
+/** Con +algo, o en Gmail con puntos, es la misma persona, así que es una sola cuenta. En otros sitios podría ser de otro. */
 export function persona(correo: string): string {
   const [quien, donde] = correo.split('@')
-  return /^(gmail|googlemail)\.com$/.test(donde) ? `${quien.replace(/\+.*/, '').replaceAll('.', '')}@gmail.com` : correo
+  const sinMas = quien.replace(/\+.*/, '')
+  if (/^(gmail|googlemail)\.com$/.test(donde)) return `${sinMas.replaceAll('.', '')}@gmail.com`
+  return CON_MAS.test(donde) ? `${sinMas}@${donde}` : correo
 }
 /** El buzón al que llega de verdad, para contar envíos. */
 export const buzon = (correo: string) => persona(correo).replace(/\+.*@/, '@')

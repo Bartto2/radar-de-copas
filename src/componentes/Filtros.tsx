@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import type { Lugares } from '../lib/datos'
 import { cuantos, nombreZonas, norma, parecido, SIN_FILTROS } from '../lib/filtros'
 import type { Filtros as F } from '../lib/filtros'
-import { etiqueta, TIPO } from '../lib/frases'
+import { etiqueta, SIN_ENTRADA, TIPO } from '../lib/frases'
+import { COPA_NORMAL } from '../lib/precio'
 import { metros } from '../lib/ruta'
 import { MUSICAS, OFERTAS, TIPOS } from '../lib/tipos'
 import type { Punto } from '../lib/tipos'
@@ -58,11 +59,22 @@ export function Filtros({ f, alCambiar, alCerrar, alVer, hay, hayNuevos, solo, l
         <button className="boton acido" onClick={alVer}>{hay === undefined ? 'Ver garitos' : `Ver ${hay.toLocaleString('es-ES')} ${hay === 1 ? 'garito' : 'garitos'}`}</button>
       </>}
     >
-      {(f.abierto || f.tarde || f.copaMax !== null || f.entradaMax !== null || f.musica.length > 0) && (
-        <p className="nota">Solo salen los garitos de los que conocemos ese dato. Puede haber más.</p>
+      {(f.abierto || f.tarde || f.musica.length > 0) && (
+        <p className="nota">De horario y música, solo salen los garitos de los que conocemos el dato. Puede haber más.</p>
       )}
-      {parte('entrada') && <Tope titulo="La entrada, como mucho" valor={f.entradaMax} min={0} max={40} paso={5} alCambiar={(entradaMax) => pon({ entradaMax })} />}
-      {parte('copa') && <Tope titulo="La copa, como mucho" valor={f.copaMax} min={4} max={20} alCambiar={(copaMax) => pon({ copaMax })} />}
+      {parte('entrada') && <>
+        <Tope titulo="La entrada, como mucho" valor={f.entradaMax} min={0} max={40} paso={5} alCambiar={(entradaMax) => pon({ entradaMax })} />
+        <p className="nota">Donde no sabemos la entrada pone «{SIN_ENTRADA}», y también sale.</p>
+      </>}
+      {parte('copa') && <>
+        <Tope titulo="La copa, como mucho" valor={f.copaMax} min={4} max={20} alCambiar={(copaMax) => pon({ copaMax })} />
+        <p className="nota">Donde no sabemos la copa pone «unos {COPA_NORMAL.pub} €»: la estimamos por lo que cobran sitios parecidos.</p>
+      </>}
+      {(solo === 'entrada' || solo === 'copa') && (
+        <div className="opciones">
+          <button type="button" className="ficha-opcion" aria-pressed={f.conPrecio} onClick={() => pon({ conPrecio: !f.conPrecio })}>Precio seguro</button>
+        </div>
+      )}
       {parte('tipo') && (
         <>
           {!solo && <h3>{TITULO.tipo}</h3>}
@@ -87,7 +99,7 @@ export function Filtros({ f, alCambiar, alCerrar, alVer, hay, hayNuevos, solo, l
           <div className="opciones">
             <button type="button" className="ficha-opcion" aria-pressed={f.abierto} onClick={() => pon({ abierto: !f.abierto, quiza: false })}>Abierto ahora</button>
             <button type="button" className="ficha-opcion" aria-pressed={f.tarde} onClick={() => pon({ tarde: !f.tarde })}>Hasta las 5</button>
-            <button type="button" className="ficha-opcion" aria-pressed={f.conPrecio} onClick={() => pon({ conPrecio: !f.conPrecio })}>Con precio</button>
+            <button type="button" className="ficha-opcion" aria-pressed={f.conPrecio} onClick={() => pon({ conPrecio: !f.conPrecio })}>Precio seguro</button>
             {hayNuevos && <button type="button" className="ficha-opcion" aria-pressed={f.nuevo} onClick={() => pon({ nuevo: !f.nuevo })}>Nuevos</button>}
           </div>
           <h3>Que tenga</h3>

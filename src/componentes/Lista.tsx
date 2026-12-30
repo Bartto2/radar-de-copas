@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { fraseEstado, PENDIENTE, TIPO } from '../lib/frases'
+import { fraseEstado, SIN_ENTRADA, TIPO } from '../lib/frases'
 import { estado, nocheDe, tope } from '../lib/horario'
-import { bebida, euros, nivel } from '../lib/precio'
+import { bebida, cantaCopa, copaEstimada, euros, nivel } from '../lib/precio'
 import { distancia, metros } from '../lib/ruta'
 import type { Cambios, Lugares } from '../lib/datos'
 import type { Local, Punto } from '../lib/tipos'
@@ -15,6 +15,8 @@ export interface Contexto {
   ahora: (lon: number) => number
   yo: Punto | null
   favoritos: Set<string>
+  /** Los que cantan el precio de la copa: con ellos se estima la de los demás. */
+  cobran: Local[]
   abre: (id: string) => void
 }
 
@@ -43,9 +45,9 @@ export function Tarjeta({ l, c, extra }: { l: Local; c: Contexto; extra?: ReactN
             : l.censo === 'baja' && <small className="cerrado">Dicen que ha cerrado</small>}
         </span>
         <span className={`precios nivel${n}`}>
-          {l.precios.entrada && <span><small>Entrada</small><Tique p={l.precios.entrada} /></span>}
+          <span><small>Entrada</small>{l.precios.entrada ? <Tique p={l.precios.entrada} /> : <span className="mudo">{SIN_ENTRADA}</span>}</span>
           {b && <span><small>{b.concepto === 'copa' ? 'Copa' : b.concepto === 'coctel' ? 'Cóctel' : 'Cerveza'}</small><b>{euros(b.precio.rango)}</b></span>}
-          {!l.precios.entrada && !b && <span><small>Precio</small><span className="mudo">{PENDIENTE}</span></span>}
+          {!cantaCopa(l) && <span><small>{l.tipo === 'cocteleria' ? 'Cóctel' : 'Copa'}</small><span className="mudo">unos {copaEstimada(l, c.cobran).precio} €</span></span>}
         </span>
       </button>
       {extra}

@@ -2,7 +2,7 @@ import { useDetalle } from '../lib/carga'
 import { dominio, direccionWeb, enlaceMaps, entradas } from '../lib/enlaces'
 import { CONCEPTO, dicho, EN_CENSO, etiqueta, fraseEstado, NIVEL, PENDIENTE, SIN_ENTRADA, TIPO } from '../lib/frases'
 import { DIAS_LARGOS, estado, hora, nocheDe, normaDe, tabla, tope } from '../lib/horario'
-import { bebida, euros, loNormal, nivel } from '../lib/precio'
+import { bebida, cantaCopa, copaEstimada, euros, loNormal, nivel } from '../lib/precio'
 import { CONCEPTOS } from '../lib/tipos'
 import type { Aporte, Local, Precio } from '../lib/tipos'
 import { Coctel } from './Coctel'
@@ -60,10 +60,10 @@ export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar,
   const cierra = tope(l, noche)
   const frase = fraseEstado(e, hoy)
   const n = nivel(l)
-  const b = bebida(l)
+  const b = cantaCopa(l) ? bebida(l) : null // si solo se sabe la cerveza, va abajo con lo demás
   const { precios } = l
   const suEntrada = precios.entrada ? null : loNormal(l, ['entrada'], todos)
-  const suCopa = b ? null : loNormal(l, ['copa', 'coctel', 'cerveza'], todos)
+  const suCopa = b ? null : copaEstimada(l, c.cobran)
   const deLejos = [suEntrada, suCopa].some((s) => s && !s.cerca)
   const norma = normaDe(l.id)
   const falta = !b || !precios.entrada
@@ -84,18 +84,17 @@ export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar,
           <div>
             <dt>Entrada</dt>
             <dd>{precios.entrada ? <Tique p={precios.entrada} /> : <i>{SIN_ENTRADA}</i>}</dd>
-            {l.incluye ? <dd className="nota">Con {l.incluye === 1 ? 'una copa' : `${l.incluye} copas`} dentro</dd> : <dd className="nota">{precios.entrada ? quien(precios.entrada) : suEntrada ? <>{suEntrada.cerca ? 'Suele costar' : 'En otras zonas'} <span>{euros(suEntrada.rango)}</span></> : 'No nos consta el precio'}</dd>}
+            {l.incluye ? <dd className="nota">Con {l.incluye === 1 ? 'una copa' : `${l.incluye} copas`} dentro</dd> : <dd className="nota">{precios.entrada ? quien(precios.entrada) : <>No lo sabemos.{suEntrada && <> Si cobran, {suEntrada.cerca ? 'suele ser' : 'en otras zonas es'} <span>{euros(suEntrada.rango)}</span></>}</>}</dd>}
           </div>
           <div>
-            <dt>{b ? CONCEPTO[b.concepto] : 'Copa'}</dt>
-            <dd>{b ? <b>{euros(b.precio.rango)}</b> : <i>{PENDIENTE}</i>}</dd>
-            {b ? <dd className="nota">{quien(b.precio)}</dd>
-              : suCopa && <dd className="nota">{suCopa.concepto !== 'copa' && `${CONCEPTO[suCopa.concepto]}: `}{suCopa.cerca ? 'Suele costar' : 'En otras zonas'} <span>{euros(suCopa.rango)}</span></dd>}
+            <dt>{CONCEPTO[b?.concepto ?? (l.tipo === 'cocteleria' ? 'coctel' : 'copa')]}</dt>
+            <dd>{b ? <b>{euros(b.precio.rango)}</b> : <i>Unos {suCopa!.precio} €</i>}</dd>
+            <dd className="nota">{b ? quien(b.precio) : 'Es una estimación'}</dd>
           </div>
         </dl>
         <p>
           <b>{NIVEL[n].nombre}.</b> {NIVEL[n].pista}
-          {(suEntrada || suCopa) && ` Lo que suele costar sale de sitios parecidos ${deLejos ? 'de otras zonas' : 'de por aquí'} que sí han cantado.`}
+          {(suEntrada || suCopa) && ` Lo estimado sale de sitios parecidos ${deLejos ? 'de otras zonas' : 'de por aquí'} que sí han cantado: puede ser otra cosa.`}
         </p>
         {!mio && falta && <button className="boton hueco" onClick={alChivar}><Icono n="chivato" />¿Lo sabes tú? Chívate</button>}
       </div>
@@ -141,6 +140,7 @@ export function Ficha({ l, c, consultado, todos, mio, soloMio, alRuta, alChivar,
       {!mio?.musica.length && <button className="boton hueco" onClick={alSonar}><Icono n="chivato" />{l.musica.length ? '¿Suena otra cosa? Dilo tú' : '¿Qué suena? Dilo tú'}</button>}
       <h3>Lo que ofrece</h3>
       <Etiquetas de={l.ofrece} />
+      {mio && mio.ofrece.length > 0 && <p className="nota">Lo dices tú: {mio.ofrece.map(etiqueta).join(', ')}.</p>}
 
       <h3>Horario</h3>
       {l.horario && e ? (

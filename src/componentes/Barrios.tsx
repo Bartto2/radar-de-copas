@@ -19,7 +19,7 @@ interface Resumen {
 /** Las ciudades con más noche salen a mano; las demás, en el desplegable. */
 const A_MANO = 10
 
-export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, llegando }: {
+export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, llegando, alQuitar }: {
   locales: Local[]
   lugares: Lugares
   ciudad: number
@@ -27,6 +27,8 @@ export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, llegando }
   alZona: (i: number) => void
   /** Aviso mientras no están los locales de esa provincia. */
   llegando: ReactNode
+  /** Quita los filtros, si hay alguno puesto: puede que la zona exista y no tenga nada de lo que se pide. */
+  alQuitar?: () => void
 }) {
   const [busca, setBusca] = useState('')
   const zonas = useMemo(() => {
@@ -77,7 +79,9 @@ export function Barrios({ locales, lugares, ciudad, alCiudad, alZona, llegando }
           </ul>
         </>
       )}
-      {llegando || (!dentro.length && !fuera.length && <p className="nota">Ese barrio no nos suena. ¿Seguro que no te lo inventaste anoche?</p>)}
+      {llegando || (!dentro.length && !fuera.length && (alQuitar ? (
+        <div className="vacio"><p>Por ahí no hay nada con los filtros que has puesto.</p><button className="boton hueco" onClick={alQuitar}>Quitar filtros</button></div>
+      ) : <p className="nota">Ese barrio no nos suena. ¿Seguro que no te lo inventaste anoche?</p>))}
     </div>
   )
 }

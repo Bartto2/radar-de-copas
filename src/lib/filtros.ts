@@ -1,6 +1,6 @@
 import type { Lugares } from './datos'
 import { trasnocha } from './horario'
-import { bebida, medio, tienePrecio } from './precio'
+import { cantaCopa, copaEstimada, medio, tienePrecio } from './precio'
 import type { Local, Tipo } from './tipos'
 
 export interface Filtros {
@@ -13,6 +13,7 @@ export interface Filtros {
   /** Con `abierto`, también los que podrían estarlo porque no se sabe su horario. */
   quiza: boolean
   tarde: boolean
+  /** Solo precios que se saben: ni «en puerta o gratis» ni copas estimadas. */
   conPrecio: boolean
   nuevo: boolean
   copaMax: number | null
@@ -26,20 +27,26 @@ export const SIN_FILTROS: Filtros = {
 export const cuantos = (f: Filtros) =>
   +(f.zonas.length > 0) + f.tipos.length + f.musica.length + f.ofrece.length + +f.abierto + +f.tarde + +f.conPrecio + +f.nuevo + +(f.copaMax !== null) + +(f.entradaMax !== null)
 
-/** Mira todo menos la zona y si está abierto: eso cambia con el mapa y con la hora, y va aparte. `noche` es el día de la semana. */
-export function pasa(l: Local, f: Filtros, noche: number): boolean {
+/** Si se sabe el precio por el que se filtra, sin estimar nada. */
+export const seSabe = (l: Local, f: Filtros) => (f.entradaMax === null || l.precios.entrada !== undefined) && (f.copaMax === null || cantaCopa(l))
+
+/**
+ * Mira todo menos la zona y si está abierto: eso cambia con el mapa y con la hora, y va aparte. `noche` es el día de la semana.
+ * Donde no consta la entrada puede ser gratis, y pasa; donde no consta la copa, cuenta la que se estima por los de alrededor (`cobran`).
+ */
+export function pasa(l: Local, f: Filtros, noche: number, cobran: Local[]): boolean {
   if (f.tipos.length && !f.tipos.includes(l.tipo)) return false
   if (f.musica.length && !f.musica.some((m) => l.musica.includes(m))) return false
   if (f.ofrece.length && !f.ofrece.every((o) => l.ofrece.includes(o))) return false
-  if (f.conPrecio && !tienePrecio(l)) return false
+  if (f.conPrecio && !(tienePrecio(l) && seSabe(l, f))) return false
   if (f.nuevo && !l.nuevo) return false
   if (f.copaMax !== null) {
-    const b = bebida(l)
-    if (!b || b.concepto === 'cerveza' || medio(b.precio) > f.copaMax) return false
+    const p = l.precios.copa ?? l.precios.coctel
+    if ((p ? medio(p) : copaEstimada(l, cobran).precio) > f.copaMax) return false
   }
   if (f.entradaMax !== null) {
     const e = l.precios.entrada
-    if (!e || e.rango[0] > f.entradaMax) return false
+    if (e && e.rango[0] > f.entradaMax) return false
   }
   return !f.tarde || trasnocha(l, noche)
 }

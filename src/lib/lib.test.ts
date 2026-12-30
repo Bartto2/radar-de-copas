@@ -3,10 +3,11 @@ import { leePrecio } from '../componentes/Chivato'
 import { completa } from './datos'
 import { enlaceMaps, entradas } from './enlaces'
 import { cuantos, erratas, nombreZonas, norma, parecido, pasa, porCerca, SIN_FILTROS } from './filtros'
+import { dicho } from './frases'
 import { aplica, comoCambios, NADA } from './misdatos'
 import { clavePlaca, leePlaca } from './placa'
 import type { Placa } from './placa'
-import { bebida, corto, euros, gasto, loNormal, nivel } from './precio'
+import { bebida, copaEstimada, corto, daEjemplo, euros, gasto, loNormal, nivel } from './precio'
 import { enlaceRuta, largo, minutosAPie, ordenaCerca } from './ruta'
 import type { Aporte, Cambio, Local, Resumen } from './tipos'
 import { CENTRO, vistaInicial } from './vista'
@@ -37,6 +38,18 @@ describe('precios', () => {
     expect(loNormal(local({ tipo: 'pub' }), ['copa', 'cerveza'], otros)).toEqual({ concepto: 'cerveza', cerca: true, rango: [4, 4] })
     expect(loNormal(local({ tipo: 'karaoke' }), ['copa'], otros)).toBeNull()
   })
+  it('la copa se estima con los más cercanos del mismo tipo', () => {
+    const a = (lon: number, copa: number, x: Partial<Local> = {}) => local({ lon, precios: { copa: guia(copa) }, ...x })
+    const cerca = [a(-3.7, 10), a(-3.701, 12), a(-3.702, 13), a(-3.703, 14), a(-3.704, 60)]
+    expect(copaEstimada(local(), [...cerca, a(-3.8, 5), a(-3.81, 5)])).toEqual({ precio: 13, cerca: true }) // la mediana: el de 60 no manda
+    expect(copaEstimada(local(), [a(-3.7, 10), a(-3.701, 13)])).toEqual({ precio: 12, cerca: true })
+    expect(copaEstimada(local(), [a(-3.7, 20), a(-3.7, 20, { tipo: 'pub' }), a(2.1, 20)])).toEqual({ precio: 11, cerca: false }) // uno solo no basta
+  })
+  it('de ejemplo solo valen las guías y lo que dicen los suficientes', () => {
+    const de = (origen: 'gente' | 'yo', votos?: number) => local({ precios: { copa: { rango: [9, 9], origen, votos } } })
+    expect([local({ precios: { coctel: guia(12) } }), de('gente', 3), de('gente', 2), de('yo'), local({ precios: { cerveza: guia(3) } }), local()].map(daEjemplo))
+      .toEqual([true, true, false, false, false, false])
+  })
   it('el nivel sale de la copa y, si no hay, de lo que se sepa', () => {
     expect(nivel(local())).toBe(0)
     expect(nivel(local({ precios: { entrada: guia(20) } }))).toBe(0)
@@ -52,6 +65,11 @@ describe('precios', () => {
     expect(gasto(local({ precios: { entrada: guia(20), copa: guia(10) }, incluye: 1 }))).toBe(20)
     expect(gasto(local({ precios: { copa: guia(10) }, incluye: 1 }))).toBe(10)
     expect(gasto(local())).toBeNull()
+  })
+  it('lo que uno ha dicho se lee en cristiano', () => {
+    const de = (horario: string) => dicho({ precios: { copa: 9.5 }, musica: ['pop'], ofrece: ['lgtbi'], horario })
+    expect(de('Fr,Sa 23:00-06:00')).toBe('Copa 9,5 € · Vie, Sáb 23:00 – 06:00 · Pop · LGTBI+')
+    expect(de('Mo-Su 20:00-02:00')).toContain('· Todos los días 20:00 – 02:00 ·')
   })
   it('lee lo que se escribe en el móvil', () => {
     expect(leePrecio('12,5')).toBe(12.5)
@@ -103,14 +121,18 @@ describe('de dónde sale cada dato', () => {
   it('el precio que solo dice uno tiene que parecerse a los de alrededor', () => {
     const conocidos = [8, 9, 10, 11, 12].map((v) => local({ precios: { copa: guia(v, v), entrada: guia(v, v) } }))
     const dice = (copa: number, n = 1, entrada = 10) => completa(local(), undefined, { ...gente(1), precios: { copa: { p: copa, n }, entrada: { p: entrada, n } } }, undefined, conocidos).precios
-    expect(dice(22).copa?.rango).toEqual([22, 22]) // el doble de lo que cobran los caros
+    expect(dice(20).copa?.rango).toEqual([20, 20]) // el doble de lo que suelen cobrar
+    expect(dice(21).copa).toBeUndefined()
     expect(dice(23).copa).toBeUndefined()
     expect(dice(23, 2).copa).toBeUndefined()
     expect(dice(23, 3).copa?.votos).toBe(3)
     expect(dice(4).copa).toBeUndefined()
     expect(dice(10, 1, 0).entrada?.rango).toEqual([0, 0]) // entrar gratis se cree
     expect(dice(10, 1, 40).entrada).toBeUndefined()
-    expect(completa(local(), undefined, gente(1)).precios.copa?.rango).toEqual([14, 14]) // sin nada con qué comparar, se cree
+    // Sin nada cerca con qué comparar, tampoco cuela cualquier cosa
+    const solo = (precios: Resumen['precios']) => Object.keys(completa(local({ tipo: 'pub' }), undefined, { ...gente(1), precios }).precios)
+    expect(solo({ copa: { p: 16, n: 1 }, entrada: { p: 30, n: 1 }, botella: { p: 200, n: 1 }, agua: { p: 2, n: 1 } })).toEqual(['entrada', 'copa', 'agua', 'botella'])
+    expect(solo({ copa: { p: 29.99, n: 1 }, coctel: { p: 29.99, n: 2 }, entrada: { p: 99.99, n: 1 }, botella: { p: 999, n: 1 }, agua: { p: 0.5, n: 1 } })).toEqual([])
   })
   it('sin nada nuevo devuelve el mismo objeto', () => {
     const l = local()
@@ -120,7 +142,7 @@ describe('de dónde sale cada dato', () => {
 
 describe('filtros', () => {
   const l = local({ precios: { entrada: guia(10, 20), copa: guia(8, 10) }, musica: ['electrónica', 'pop'], ofrece: ['dj', 'terraza'], horario: 'Fr 23:00-06:00' })
-  const con = (f: Partial<typeof SIN_FILTROS>, x = l) => pasa(x, { ...SIN_FILTROS, ...f }, 4)
+  const con = (f: Partial<typeof SIN_FILTROS>, x = l) => pasa(x, { ...SIN_FILTROS, ...f }, 4, [])
   it('pasa y no pasa', () => {
     expect(con({})).toBe(true)
     expect(con({ tipos: ['pub'] })).toBe(false)
@@ -132,10 +154,22 @@ describe('filtros', () => {
     expect(con({ entradaMax: 10 })).toBe(true)
     expect(con({ entradaMax: 5 })).toBe(false)
     expect(con({ copaMax: 9, conPrecio: true })).toBe(true)
-    expect(con({ copaMax: 20 }, local({ precios: { cerveza: guia(3) } }))).toBe(false) // una caña no es una copa
+    expect(con({ copaMax: 5 }, local({ precios: { cerveza: guia(3) } }))).toBe(false) // una caña no es una copa
   })
-  it('lo que no se sabe no pasa', () => {
-    for (const f of [{ copaMax: 20 }, { entradaMax: 40 }, { conPrecio: true }]) expect(con(f, local())).toBe(false)
+  it('sin entrada conocida puede ser gratis, y sin copa cuenta la estimada', () => {
+    const pub = local({ tipo: 'pub' })
+    expect(con({ entradaMax: 0 }, pub)).toBe(true)
+    expect(con({ copaMax: 8 }, pub)).toBe(true)
+    expect(con({ copaMax: 7 }, pub)).toBe(false)
+    const caros = [guia(20), guia(22)].map((copa) => local({ tipo: 'pub', precios: { copa } }))
+    expect(pasa(pub, { ...SIN_FILTROS, copaMax: 8 }, 4, caros)).toBe(false) // en esta zona se paga más
+  })
+  it('si se piden precios seguros, no vale lo que no se sabe', () => {
+    expect(con({ conPrecio: true }, local())).toBe(false)
+    const soloCopa = local({ precios: { copa: guia(8) } })
+    expect(con({ conPrecio: true }, soloCopa)).toBe(true)
+    expect(con({ conPrecio: true, copaMax: 8 }, soloCopa)).toBe(true)
+    expect(con({ conPrecio: true, entradaMax: 0 }, soloCopa)).toBe(false)
   })
   it('los recién llegados', () => {
     expect(con({ nuevo: true }, local({ nuevo: true }))).toBe(true)

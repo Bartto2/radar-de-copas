@@ -21,12 +21,12 @@ import { Yo } from './componentes/Yo'
 import { usePorProvincia, useTodo } from './lib/carga'
 import type { Todo } from './lib/carga'
 import { codigoDe, completa, provinciaDe, TODAS } from './lib/datos'
-import { cuantos, erratas, nombreZonas, norma, parecido, pasa, porCerca, SIN_FILTROS } from './lib/filtros'
+import { cuantos, erratas, nombreZonas, norma, parecido, pasa, porCerca, seSabe, SIN_FILTROS } from './lib/filtros'
 import { CARGA, etiqueta, fraseBarrio, fraseEstado, PECADO, PERDON, TAMBIEN, VACIO } from './lib/frases'
 import { estado, nocheDe, podria } from './lib/horario'
 import { avisaDe, bajaGente } from './lib/nube'
 import { comparte, useAhora, useCamino, useMedia } from './lib/pantalla'
-import { gasto, tienePrecio } from './lib/precio'
+import { daEjemplo, gasto, tienePrecio } from './lib/precio'
 import { distancia, metros } from './lib/ruta'
 import { MAX_PARADAS, MUSICAS, OFERTAS } from './lib/tipos'
 import type { Local, Punto, Ruta } from './lib/tipos'
@@ -137,6 +137,8 @@ function Noche({ todo }: { todo: Todo }) {
     const mios = new Map(aportes.map((a) => [a.local_id, a]))
     return todo.locales.map((l) => completa(l, fichas[l.id], gente[provinciaDe(l.id)]?.get(l.id), mios.get(l.id), conocidos))
   }, [todo.locales, fichas, gente, aportes, conocidos])
+  /** Los que sirven para estimar la copa de sus vecinos. */
+  const cobran = useMemo(() => locales.filter(daEjemplo), [locales])
   const porId = useMemo(() => new Map(locales.map((l) => [l.id, l])), [locales])
   const deIds = useCallback((ids: string[]) => ids.flatMap((id) => porId.get(id) ?? []), [porId])
 
@@ -163,7 +165,7 @@ function Noche({ todo }: { todo: Todo }) {
   // ---- Mapa y lista: primero lo que cumple los filtros, luego lo que está abierto y por último la zona
   const pide = useDeferredValue(filtros)
   const noche = nocheDe(ahora(MERIDIANO))
-  const valen = useMemo(() => (cuantos({ ...pide, abierto: false, zonas: [] }) ? locales.filter((l) => pasa(l, pide, noche)) : locales), [locales, pide, noche])
+  const valen = useMemo(() => (cuantos({ ...pide, abierto: false, zonas: [] }) ? locales.filter((l) => pasa(l, pide, noche, cobran)) : locales), [locales, pide, noche, cobran])
   const deAhora = useMemo(
     () => (pide.abierto ? valen.filter((l) => abiertos.has(l.id) || (pide.quiza && dudosos.has(l.id))) : valen),
     [valen, pide.abierto, pide.quiza, abiertos, dudosos],
@@ -200,12 +202,18 @@ function Noche({ todo }: { todo: Todo }) {
     if (q.length < 2) return null
     const de = <T,>(xs: T[], texto: (x: T) => string, max: number, m: (x: T) => number, p = (t: string) => parecido(t, q)) =>
       xs.map((x) => ({ x, p: p(texto(x)), m: 0 })).filter((r) => r.p).map((r) => ({ ...r, m: m(r.x) })).sort(porCerca).slice(0, max)
-    const barrios = de(Object.values(lugares.zonas).filter((z) => z.esBarrio), (z) => `${z.nombre} ${z.oficial ?? ''}`.trim(), 5, () => 0)
-    const ciudades = de(Object.values(lugares.ciudades), (c) => c.nombre, 4, () => 0)
+    // Alcalá de Henares antes que Alcalá del Júcar: primero lo de por aquí y, de lo de lejos, lo que más garitos tiene
+    const lejania = ({ punto, n }: { punto: Punto; n: number }) => { const m = metros(yo ?? centro, punto); return m < 30_000 ? m : 30_000 + 1e6 / n }
+    const barrios = de(Object.values(lugares.zonas).filter((z) => z.esBarrio), (z) => `${z.nombre} ${z.oficial ?? ''}`.trim(), 5, lejania)
+    let ciudades = de(Object.values(lugares.ciudades), (c) => c.nombre, 4, lejania)
     const garitos = (p?: (t: string) => number) => de(locales, (l) => l.nombre, 60, (l) => metros(yo ?? centro, [l.lon, l.lat]), p).map((r) => r.x)
     let suyos = garitos()
     // Con los dedos torpes de las tantas: se perdona una letra cada cuatro o cinco
-    if (!suyos.length && !barrios.length && !ciudades.length && q.length > 3) suyos = garitos((t) => +(erratas(t, q) <= (q.length > 7 ? 2 : 1)))
+    const casi = (t: string) => +(erratas(t, q) <= (q.length > 7 ? 2 : 1))
+    if (!barrios.length && !ciudades.length && q.length > 3) {
+      if (!suyos.some((l) => parecido(l.nombre, q) > 2)) ciudades = de(Object.values(lugares.ciudades), (c) => c.nombre, 2, lejania, casi)
+      if (!suyos.length) suyos = garitos(casi)
+    }
     return {
       musica: q.length > 2 ? MUSICAS.filter((m) => parecido(`${m} ${TAMBIEN[m] ?? ''}`, q) > 1) : [],
       ofrece: q.length > 2 ? OFERTAS.filter((o) => parecido(o, q) > 1) : [],
@@ -241,9 +249,9 @@ function Noche({ todo }: { todo: Todo }) {
       return dentro.filter(tienePrecio).sort((a, b) => gasto(a)! - gasto(b)!).concat(dentro.filter((l) => !tienePrecio(l)))
     }
     if (orden === 'cerca' && yo) return dentro.toSorted((a, b) => muerto(a) - muerto(b) || metros(yo, [a.lon, a.lat]) - metros(yo, [b.lon, b.lat]))
-    const peso = (l: Local) => +abiertos.has(l.id) * 2 + +tienePrecio(l) - muerto(l)
+    const peso = (l: Local) => +seSabe(l, pide) * 4 + +abiertos.has(l.id) * 2 + +tienePrecio(l) - muerto(l) // lo seguro, antes que lo estimado
     return dentro.map((l) => ({ l, p: peso(l) })).sort((a, b) => b.p - a.p).map((x) => x.l)
-  }, [lejos, visibles, pide.zonas, enVista, orden, yo, abiertos])
+  }, [lejos, visibles, pide, enVista, orden, yo, abiertos])
   /** Lo que se ve en el mapa, aunque haya una zona elegida. */
   const aqui = useMemo(() => valen.filter(enVista), [valen, enVista])
   const abiertosAqui = useMemo(() => aqui.filter((l) => abiertos.has(l.id)).length, [aqui, abiertos])
@@ -383,7 +391,7 @@ function Noche({ todo }: { todo: Todo }) {
   const { yo: cuenta, accesos, mira } = u
   useEffect(() => { if (dialogo?.startsWith('chivato') && !cuenta && !accesos) mira().catch(() => {}) }, [dialogo, cuenta, accesos, mira])
 
-  const c: Contexto = { lugares, ahora, yo, favoritos: misFavoritos, abre }
+  const c: Contexto = { lugares, ahora, yo, favoritos: misFavoritos, cobran, abre }
   const buscando = pestana === '' && !elegido && hallado
   const va = u.yo ? 'publico' : accesos?.length ? 'espera' : 'movil'
 
@@ -441,7 +449,7 @@ function Noche({ todo }: { todo: Todo }) {
   } else if (pestana === 'barrios') {
     pantalla = `barrios${ciudad}`
     cabecera = <Titulo t="¿Por dónde caes?" s="Cada barrio tiene su pecado." />
-    cuerpo = <Barrios locales={deAhora} lugares={lugares} ciudad={ciudad} alCiudad={setCiudad} alZona={vaZona} llegando={llegando} />
+    cuerpo = <Barrios locales={deAhora} lugares={lugares} ciudad={ciudad} alCiudad={setCiudad} alZona={vaZona} llegando={llegando} alQuitar={deAhora === locales ? undefined : () => setFiltros(SIN_FILTROS)} />
   } else if (ruta && paradas) {
     pantalla = `ruta${claveRuta}`
     const mia = fondo === 'rutas'
@@ -512,7 +520,7 @@ function Noche({ todo }: { todo: Todo }) {
       cabecera = <Titulo t={`${num(espana?.total ?? 0, 'garito', 'garitos')} en España`} s="Acércate o elige ciudad" />
     } else {
       cabecera = <Titulo t={n ? `${num(n, 'garito', 'garitos')} a la vista` : 'Nada a la vista'} s={
-        (abiertas ? `${num(abiertas, 'abierto', 'abiertos')} ahora mismo` : 'Los que sueltan el precio, primero') + caprichos
+        (abiertas ? `${num(abiertas, 'abierto', 'abiertos')} ahora mismo` : n ? 'Los que sueltan el precio, primero' : 'Mueve el mapa o quita algún capricho') + caprichos
       } />
     }
     // Los que podrían estar abiertos y no salen porque nadie ha confirmado su horario
@@ -590,7 +598,7 @@ function Noche({ todo }: { todo: Todo }) {
               return <button key={p} className="ficha-opcion despliega" aria-haspopup="dialog" aria-pressed={puesto} onClick={() => setDialogo(p)}>{texto}</button>
             })}
             <button className="ficha-opcion" aria-pressed={filtros.tarde} onClick={() => setFiltros({ ...filtros, tarde: !filtros.tarde })}>Hasta las 5</button>
-            <button className="ficha-opcion" aria-pressed={filtros.conPrecio} onClick={() => setFiltros({ ...filtros, conPrecio: !filtros.conPrecio })}>Con precio</button>
+            <button className="ficha-opcion" aria-pressed={filtros.conPrecio} onClick={() => setFiltros({ ...filtros, conPrecio: !filtros.conPrecio })}>Precio seguro</button>
             {hayNuevos && <button className="ficha-opcion" aria-pressed={filtros.nuevo} onClick={() => setFiltros({ ...filtros, nuevo: !filtros.nuevo })}>Nuevos</button>}
           </div>
         )}

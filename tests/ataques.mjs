@@ -572,7 +572,7 @@ const ataques = {
 // ---- Estos mueven el reloj o cortan la luz: van al final y de uno en uno
 const deUno = {
   async 'mentir sobre un garito'() {
-    const [l, otro] = [local(1, '44'), local(2, '44')]
+    const [l, otro, tercero] = [local(1, '44'), local(2, '44'), local(3, '44')]
     const [ana, malo, jefa] = [await alguien(), await alguien(), await alguien({ rol: 'admin' })]
     const vecinos = await Promise.all([1, 2, 3].map(() => alguien()))
     // La respuesta de una provincia vale cinco minutos: hay que dejarlos pasar para ver la siguiente
@@ -590,16 +590,25 @@ const deUno = {
     assert.deepEqual([(await sale()).has(l), await avisos()], [false, [3]])
     await ana.cambia(chiva({ local_id: l }), chiva({ local_id: otro }))
     assert.deepEqual([(await sale()).get(l).precios.copa, (await sale()).has(otro)], [{ p: 10, n: 1 }, true], 'lo que se cuenta después sí sale')
-    // Volver a guardarlo lo saca otra vez, pero también se puede volver a avisar
+    // Retocarlo no lo libra, y a la jefa le sale el primero aunque haya cosas más nuevas
     await malo.cambia(chiva({ local_id: l, precios: { copa: 26 } }))
-    assert.equal((await sale()).get(l).n, 2)
-    for (const n of vecinos) await avisa(n)
-    assert.equal((await sale()).has(l), false)
+    for (const n of vecinos) await avisa(n, otro)
+    await ana.cambia(chiva({ local_id: tercero }))
+    assert.deepEqual([(await sale()).get(l).precios.copa, (await avisos()).sort()], [{ p: 10, n: 1 }, [0, 3]])
+    assert.equal((await jefa.pide('GET', '/api/moderar')).json[0].avisos, 3)
 
-    // La jefa lo da por bueno: los mismos ya no lo pueden esconder mientras nadie cuente nada nuevo
+    // La jefa lo da por bueno: los mismos ya no lo pueden esconder, ni aunque luego alguien cuente algo o el autor lo repita igual. Lo de al lado, sin mirar, sigue escondido
     assert.equal((await jefa.pide('POST', '/api/moderar/bueno', { local_id: l })).estado, 204)
+    await malo.cambia(chiva({ local_id: l, precios: { copa: 26 } }))
+    await vecinos[0].cambia(chiva({ local_id: l, precios: {}, musica: [], horario: null }))
     for (const n of vecinos) await avisa(n)
-    assert.deepEqual([(await sale()).get(l).n, await avisos()], [2, [0, 0]])
+    assert.deepEqual([(await sale()).get(l).precios.copa, (await sale()).has(otro), (await avisos()).sort()], [{ p: 10, n: 1 }, false, [0, 0, 3]])
+    // Si cambia lo que se dio por bueno, se puede volver a avisar, y solo cae eso
+    await malo.cambia(chiva({ local_id: l, precios: { copa: 12 }, musica: ['flamenco'] }))
+    assert.deepEqual((await sale()).get(l).precios.copa, { p: 11, n: 2 })
+    for (const n of vecinos) await avisa(n)
+    assert.deepEqual((await sale()).get(l).precios.copa, { p: 10, n: 1 })
+    await vecinos[0].cambia({ que: 'borra-aporte', id: l })
 
     // Y veta al malo: ni lo dicho ni lo que diga, ni sus avisos, y él no se entera. A otro admin no se le puede
     await jefa.pide('POST', '/api/moderar/vetar', { usuario: malo.id })
@@ -609,6 +618,14 @@ const deUno = {
     await avisa(malo, l)
     await jefa.cambia(chiva({ local_id: l, precios: { copa: 12 } }))
     assert.deepEqual([(await sale()).get(l).precios.copa, await avisos()], [{ p: 11, n: 2 }, [0, 0]])
+
+    // Borrarse y volver a entrar no le limpia: sigue vetado, aunque de lo suyo no quede nada
+    assert.equal((await malo.pide('DELETE', '/api/yo')).estado, 204)
+    assert.equal((await malo.pide('POST', '/api/entrar/correo', { correo: malo.correo })).estado, 204)
+    assert.equal((await malo.pide('POST', '/api/entrar/codigo', { codigo: codigoDe(malo.correo) })).estado, 204)
+    assert.deepEqual([(await malo.yo()).id, (await malo.yo()).datos], [malo.id, { favoritos: [], rutas: [], aportes: [] }])
+    await malo.cambia(chiva({ local_id: l, precios: { copa: 20 } }))
+    assert.deepEqual((await sale()).get(l).precios.copa, { p: 11, n: 2 })
   },
 
   async 'hacerse pasar por Google'() {

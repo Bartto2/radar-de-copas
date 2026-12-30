@@ -66,7 +66,7 @@ const rotulo = (id: string, minzoom: number, maxzoom: number, tamano: Expression
 })
 
 const CAPAS: LayerSpecification[] = [
-  { id: 'barrio', type: 'fill', source: 'barrios', minzoom: 9, paint: { 'fill-color': elegida(C.magenta, '#7a3bff'), 'fill-opacity': elegida(0.13, 0.05) } },
+  { id: 'barrio', type: 'fill', source: 'barrios', minzoom: 9, paint: { 'fill-color': elegida(C.magenta, '#7a3bff'), 'fill-opacity': porZoom(13, elegida(0.13, 0.05), 16, elegida(0.04, 0.02)) } },
   { id: 'barrio-borde', type: 'line', source: 'barrios', minzoom: 9, paint: { 'line-color': elegida(C.magenta, '#6d47ad'), 'line-width': elegida(2.5, 1), 'line-opacity': elegida(1, 0.55) } },
   // Nombres de barrio pintados en el suelo cuando ya se ven los locales
   {

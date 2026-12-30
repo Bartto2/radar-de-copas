@@ -36,7 +36,7 @@ export interface Almacen {
   avisa(usuario: string, local: string, ahora: number): Promise<void>
   ultimosAportes(cuantos: number): Promise<AporteAjeno[]>
   retiraAporte(usuario: string, local: string): Promise<void>
-  /** Los avisos que tiene ese local dejan de contar. */
+  /** Lo que hay dicho de ese local queda revisado tal como está: ya no se puede avisar contra ello. */
   daPorBueno(local: string): Promise<void>
   /** Lo suyo deja de contar, también lo que diga después. A un admin no se le veta. */
   veta(usuario: string): Promise<void>

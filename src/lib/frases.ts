@@ -1,5 +1,5 @@
 import type { Estado } from './horario'
-import { DIAS_LARGOS } from './horario'
+import { DIAS_CORTOS, DIAS_LARGOS, tabla } from './horario'
 import { euros } from './precio'
 import type { Nivel } from './precio'
 import { CONCEPTOS } from './tipos'
@@ -96,10 +96,15 @@ export const PECADO = ['Pecado guardado. No se lo diremos a tu madre.', 'Apuntad
 export const PERDON = 'Pecado perdonado. Ve en paz.'
 
 /** Un chivatazo en una línea. */
+/** «Vie, Sáb 23:00 – 06:00», y no como se guarda. */
+function dias(horario: string): string {
+  const t = tabla(horario)
+  return [...new Set(t.filter(Boolean))].map((h) => `${t.every((x) => x === h) ? 'Todos los días' : DIAS_CORTOS.filter((_, i) => t[i] === h).join(', ')} ${h}`).join('; ')
+}
 export const dicho = (a: Pick<Aporte, 'precios' | 'horario' | 'musica' | 'ofrece'>) =>
   [
     ...CONCEPTOS.flatMap((k) => (a.precios[k] === undefined ? [] : [`${CONCEPTO[k]} ${euros([a.precios[k], a.precios[k]])}`])),
-    a.horario, ...a.musica, ...a.ofrece,
+    a.horario && dias(a.horario), ...a.musica.map(etiqueta), ...a.ofrece.map(etiqueta),
   ].filter(Boolean).join(' · ')
 
 export const RANGOS: [desde: number, nombre: string][] = [

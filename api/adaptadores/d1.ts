@@ -21,9 +21,9 @@ interface FilaAporte { local_id: string; precios: string; musica: string; ofrece
 const deFila = ({ local_id, precios, musica, ofrece, horario }: FilaAporte): Aporte =>
   ({ local_id, precios: JSON.parse(precios), musica: JSON.parse(musica), ofrece: JSON.parse(ofrece), horario })
 
-/** Los avisos de que un chivatazo (`a`) no es verdad: los de después, sin los de los vetados ni los que un admin ya ha mirado. */
+/** Los avisos de que un chivatazo (`a`) no es verdad: los de después de contarlo, aunque luego lo retoque, sin los de los vetados. Ninguno si un admin lo ha dado por bueno. */
 const AVISOS = `(SELECT count(*) FROM avisos AS v JOIN usuarios AS w ON w.id = v.usuario
-  WHERE v.local_id = a.local_id AND v.creado >= a.cambiado AND v.visto = 0 AND w.vetado = 0)`
+  WHERE v.local_id = a.local_id AND v.creado >= a.creado AND a.revisado = 0 AND w.vetado = 0)`
 
 /** Los valores van siempre aparte, con bind: en el texto de una orden no se mete nada que venga de fuera. */
 export function almacenD1(bd: D1): Almacen {
@@ -42,10 +42,12 @@ export function almacenD1(bd: D1): Almacen {
         usuario, c.ruta.id, c.ruta.nombre, JSON.stringify(c.ruta.paradas), t, MAX.rutas)
       case 'borra-ruta': return di('DELETE FROM rutas WHERE usuario = ?1 AND id = ?2', usuario, c.id)
       case 'aporte': return di(
-        `INSERT INTO aportes (usuario, local_id, precios, musica, ofrece, horario, cambiado) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+        `INSERT INTO aportes (usuario, local_id, precios, musica, ofrece, horario, cambiado, creado) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7
          WHERE (SELECT count(*) FROM aportes WHERE usuario = ?1 AND local_id <> ?2) < ?8
          ON CONFLICT (usuario, local_id) DO UPDATE SET precios = excluded.precios, musica = excluded.musica, ofrece = excluded.ofrece,
-           horario = excluded.horario, cambiado = excluded.cambiado`,
+           horario = excluded.horario, cambiado = excluded.cambiado, (creado, revisado) = (
+             SELECT iif(revisado AND NOT igual, excluded.cambiado, creado), revisado AND igual FROM (SELECT precios = excluded.precios
+             AND musica = excluded.musica AND ofrece = excluded.ofrece AND horario IS excluded.horario AS igual))`,
         usuario, c.aporte.local_id, JSON.stringify(c.aporte.precios), JSON.stringify(c.aporte.musica), JSON.stringify(c.aporte.ofrece),
         c.aporte.horario, t, MAX.aportes)
       case 'borra-aporte': return di('DELETE FROM aportes WHERE usuario = ?1 AND local_id = ?2', usuario, c.id)
@@ -63,7 +65,14 @@ export function almacenD1(bd: D1): Almacen {
       return quien.results[0].usuario
     },
     async cambiaAlias(usuario, alias) { await di('UPDATE usuarios SET alias = ?2 WHERE id = ?1', usuario, alias).run() },
-    async borraUsuario(usuario) { await di('DELETE FROM usuarios WHERE id = ?1', usuario).run() },
+    async borraUsuario(usuario) {
+      await bd.batch([
+        di('DELETE FROM usuarios WHERE id = ?1 AND vetado = 0', usuario),
+        // De un vetado se queda solo con qué entra: si no, le bastaría con borrarse y volver
+        di("UPDATE usuarios SET alias = 'Ave nocturna' WHERE id = ?1", usuario),
+        ...['sesiones', 'favoritos', 'rutas', 'aportes', 'avisos'].map((tabla) => di(`DELETE FROM ${tabla} WHERE usuario = ?1`, usuario)),
+      ])
+    },
 
     async abreSesion(huella, usuario, vence) {
       await di('INSERT INTO sesiones (huella, usuario, vence) VALUES (?1, ?2, ?3)', huella, usuario, vence).run()
@@ -109,8 +118,8 @@ export function almacenD1(bd: D1): Almacen {
     async avisa(usuario, local, ahora) {
       await di(
         `INSERT INTO avisos (usuario, local_id, creado) SELECT ?1, ?2, ?3
-         WHERE EXISTS (SELECT 1 FROM aportes WHERE local_id = ?2 AND cambiado > coalesce((SELECT creado FROM avisos WHERE usuario = ?1 AND local_id = ?2), 0))
-         ON CONFLICT (usuario, local_id) DO UPDATE SET creado = excluded.creado, visto = 0`, usuario, local, ahora).run()
+         WHERE EXISTS (SELECT 1 FROM aportes AS a JOIN usuarios AS u ON u.id = a.usuario WHERE a.local_id = ?2 AND a.revisado = 0 AND u.vetado = 0)
+         ON CONFLICT (usuario, local_id) DO UPDATE SET creado = excluded.creado`, usuario, local, ahora).run()
     },
     async ultimosAportes(cuantos) {
       const { results } = await di(
@@ -121,7 +130,9 @@ export function almacenD1(bd: D1): Almacen {
       return results.map((f) => ({ ...deFila(f), usuario: f.usuario, alias: f.alias, cambiado: f.cambiado, avisos: f.avisos }))
     },
     async retiraAporte(usuario, local) { await di('DELETE FROM aportes WHERE usuario = ?1 AND local_id = ?2', usuario, local).run() },
-    async daPorBueno(local) { await di('UPDATE avisos SET visto = 1 WHERE local_id = ?1', local).run() },
+    async daPorBueno(local) {
+      await bd.batch([di('UPDATE aportes SET revisado = 1 WHERE local_id = ?1', local), di('DELETE FROM avisos WHERE local_id = ?1', local)])
+    },
     async veta(usuario) { await di("UPDATE usuarios SET vetado = 1 WHERE id = ?1 AND rol = 'usuario'", usuario).run() },
 
     async limpia(ahora) {
