@@ -364,7 +364,10 @@ const pruebas = {
     await v.getByRole('textbox', { name: 'Copa' }).fill('gratis')
     await v.getByRole('button', { name: 'Soltarlo todo' }).click()
     await v.getByText(/no hay quien se lo beba/).waitFor()
+    await v.getByRole('textbox', { name: 'Copa' }).fill('50')
+    await v.getByText('¿50 € de copa? Se guarda, pero a los demás no les sale hasta que lo digan 3 personas.').waitFor()
     await v.getByRole('textbox', { name: 'Copa' }).fill('9,5')
+    assert.equal(await v.getByText('¿9,5 €').count(), 0)
     await v.getByRole('button', { name: 'Vie' }).click()
     await v.getByLabel('De').fill('23:00')
     await v.getByRole('button', { name: 'Soltarlo todo' }).click()
@@ -696,7 +699,7 @@ const pruebas = {
   async 'cuentas: lo que dice la gente sale en la ficha y un admin lo modera'({ abre }) {
     const p = await abre('', { quien: 'jefa' })
     await busca(p, 'gruta77', /Gruta77/)
-    await p.locator('.cuenta', { hasText: '11 €' }).getByText('lo dicen 3 personas').waitFor()
+    await p.locator('.cuenta', { hasText: '10,5 €' }).getByText('lo dicen 2 personas').waitFor() // los 900 € del gamberro no cuentan
     await entra(p)
     await api.sql("UPDATE usuarios SET rol = 'admin' WHERE id = (SELECT usuario FROM identidades WHERE sujeto = 'jefa')")
     await p.reload()

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CONCEPTO } from '../lib/frases'
 import { DIAS_CORTOS, escribeHorario, leeHorario, hora } from '../lib/horario'
-import { CONCEPTOS, MUSICAS, OFERTAS } from '../lib/tipos'
+import { CONCEPTOS, MUSICAS, OFERTAS, TECHO, TESTIGOS } from '../lib/tipos'
 import type { Aporte, Concepto, Local } from '../lib/tipos'
 import { Opciones, Ventana } from './Piezas'
 
@@ -34,6 +34,8 @@ export function Chivato({ l, mio, va, alGuardar, alBorrar, alCerrar }: {
   const [abre, setAbre] = useState(tramos[0] ? hora(tramos[0].ini) : '')
   const [cierra, setCierra] = useState(tramos[0] ? hora(tramos[0].fin) : '')
   const [error, setError] = useState('')
+
+  const raro = CONCEPTOS.find((k) => (leePrecio(precios[k] ?? '') ?? 0) >= TECHO[k])
 
   const guarda = () => {
     const leidos: Aporte['precios'] = {}
@@ -76,6 +78,7 @@ export function Chivato({ l, mio, va, alGuardar, alBorrar, alCerrar }: {
         <summary>Más cosas que cobran</summary>
         <div className="precios-campos">{CONCEPTOS.filter((k) => !PRIMEROS.includes(k)).map(campo)}</div>
       </details>
+      {raro && <p className="nota" role="status">¿{precios[raro]!.replace('€', '').trim()} € de {CONCEPTO[raro].toLowerCase()}? Se guarda, pero a los demás no les sale hasta que lo digan {TESTIGOS} personas.</p>}
       <h3>¿Cuándo abre?</h3>
       <div className="opciones dias">
         {DIAS_CORTOS.map((d, i) => (

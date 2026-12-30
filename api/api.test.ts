@@ -125,13 +125,23 @@ describe('lo que llega de fuera', () => {
 
 describe('el resumen de lo que cuenta la gente', () => {
   const de = (x: Partial<Aporte>): Aporte => ({ local_id: L, precios: {}, musica: [], ofrece: [], horario: null, ...x })
-  it('da la mediana, lo que repite la mitad y cuántos son, y nada más', () => {
+  it('da la media, lo que repite la mitad y cuántos son, y nada más', () => {
     expect(resume(L, [
       de({ precios: { copa: 10, entrada: 0 }, musica: ['techno'], horario: 'Fr,Sa 24:30-30:00' }),
       de({ precios: { copa: 12.5 }, musica: ['techno', 'rock'] }),
       de({ precios: { copa: 900 }, musica: ['techno'] }),
       de({}),
-    ])).toEqual({ local_id: L, precios: { copa: { p: 12.5, n: 3 }, entrada: { p: 0, n: 1 } }, musica: ['techno'], ofrece: [], horario: 'Fr,Sa 24:30-30:00', n: 4 })
+    ])).toEqual({ local_id: L, precios: { copa: { p: 11.25, n: 2 }, entrada: { p: 0, n: 1 } }, musica: ['techno'], ofrece: [], horario: 'Fr,Sa 24:30-30:00', n: 4 })
     expect(resume(L, [de({ precios: { copa: 9 } }), de({ precios: { copa: 10.5 } })]).precios.copa).toEqual({ p: 9.75, n: 2 })
+  })
+  it('los disparates no cuentan, salvo que lo digan tres', () => {
+    const copa = (...xs: number[]) => resume(L, xs.map((x) => de({ precios: { copa: x } }))).precios.copa
+    expect(copa(1000)).toBeUndefined()
+    expect(copa(30, 50)).toBeUndefined()
+    expect(copa(10, 1000)).toEqual({ p: 10, n: 1 })
+    expect(copa(32, 35, 38)).toEqual({ p: 35, n: 3 }) // si es verdad, sale
+    expect(copa(10, 11, 12, 25, 1)).toEqual({ p: 11, n: 3 }) // ni el doble ni la mitad de lo normal
+    expect(copa(10, 10, 11, 9, 900, 900, 900)).toEqual({ p: 10, n: 4 }) // tres graciosos contra cuatro
+    expect(resume(L, [de({ precios: { entrada: 0 } }), de({ precios: { entrada: 0 } }), de({ precios: { entrada: 15 } })]).precios.entrada).toEqual({ p: 0, n: 2 })
   })
 })

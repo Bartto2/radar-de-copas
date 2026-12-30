@@ -4,6 +4,11 @@ export const CONCEPTOS = [
   'entrada', 'copa', 'coctel', 'cerveza', 'chupito', 'refresco', 'agua', 'cachimba', 'botella', 'guardarropa',
 ] as const
 export type Concepto = (typeof CONCEPTOS)[number]
+/** Desde aquí un precio huele a broma: algo más de lo que cobran los más caros de Ibiza. No cuenta hasta que lo digan TESTIGOS personas. */
+export const TECHO: Record<Concepto, number> = {
+  entrada: 100, copa: 30, coctel: 30, cerveza: 20, chupito: 15, refresco: 20, agua: 20, cachimba: 80, botella: 1000, guardarropa: 15,
+}
+export const TESTIGOS = 3
 
 export const MUSICAS = [
   'reguetón', 'comercial', 'house', 'techno', 'electrónica', 'latina', 'pop', 'rock', 'indie', 'hip hop',

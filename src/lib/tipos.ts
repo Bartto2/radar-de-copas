@@ -1,6 +1,6 @@
 import type { Concepto } from '../../api/dominio/tipos.ts'
 
-export { CONCEPTOS, MAX_PARADAS, MUSICAS, OFERTAS } from '../../api/dominio/tipos.ts'
+export { CONCEPTOS, MAX_PARADAS, MUSICAS, OFERTAS, TECHO, TESTIGOS } from '../../api/dominio/tipos.ts'
 export type { Aporte, AporteAjeno, Cambio, Concepto, Proveedor, Resumen, Ruta } from '../../api/dominio/tipos.ts'
 
 export const TIPOS = ['discoteca', 'pub', 'cocteleria', 'directo', 'karaoke'] as const
